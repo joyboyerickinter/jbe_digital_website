@@ -26,7 +26,7 @@ export default async function AccountPage({ searchParams }: Props) {
           <section className="glass mt-8 max-w-xl rounded-2xl p-7">
             <p className="text-sm text-slate-400">Signed in as</p>
             <p className="mt-2 break-all text-lg font-bold">{user.email}</p>
-            <form action={signOut} className="mt-6">
+            <Link href="/account/orders" className="mt-6 inline-flex rounded-xl border border-cyan-300/30 px-5 py-3 font-semibold text-cyan-200">My orders</Link>\n            <form action={signOut} className="mt-4">
               <button className="rounded-xl border border-white/15 px-5 py-3 font-semibold hover:border-cyan-300/50">Sign out</button>
             </form>
           </section>
