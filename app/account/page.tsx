@@ -1,68 +1,44 @@
 import Link from 'next/link';
+import { notFound } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
-import { signIn, signOut, signUp } from './actions';
+import AddToCart from '@/components/add-to-cart';
+import { ArrowLeft, Gamepad2, ShoppingBag, ShieldCheck } from 'lucide-react';
 
-type Props = { searchParams: Promise<{ error?: string; message?: string }> };
+type Product = { id:string; name:string; slug:string; description:string|null; category:string; price_mmk:number; badge:string|null };
 
-export default async function AccountPage({ searchParams }: Props) {
-  const params = await searchParams;
-  const supabase = await createClient();
-  const { data: { user } } = supabase ? await supabase.auth.getUser() : { data: { user: null } };
+const fallback: Product[] = [
+  {id:'mlbb',name:'Mobile Legends',slug:'mobile-legends',description:'Diamonds, Weekly Pass and event packages',category:'Game Top-up',price_mmk:5100,badge:'Popular'},
+  {id:'pubg',name:'PUBG Mobile',slug:'pubg-mobile',description:'UC packages for your next drop',category:'Game Top-up',price_mmk:4500,badge:'Popular'},
+  {id:'eshop',name:'Nintendo eShop',slug:'nintendo-eshop',description:'Digital gift cards and eShop codes',category:'Game Top-up',price_mmk:20000,badge:'Digital code'},
+  {id:'chatgpt',name:'ChatGPT',slug:'chatgpt',description:'AI plans for work, study and creativity',category:'Digital Products',price_mmk:25000,badge:'AI tools'},
+  {id:'outline',name:'Outline VPN',slug:'outline-vpn',description:'Private and reliable VPN access',category:'Digital Products',price_mmk:0,badge:'Privacy'},
+  {id:'engnovate',name:'Engnovate',slug:'engnovate',description:'English learning and IELTS preparation',category:'Digital Products',price_mmk:64000,badge:'Learning'},
+];
+const money=(n:number)=>n>0?new Intl.NumberFormat('en-US').format(n)+' Ks':'Contact for current price';
 
-  return (
-    <main className="min-h-screen px-5 py-12">
-      <div className="mx-auto max-w-5xl">
-        <Link href="/" className="text-sm font-semibold text-cyan-300">← Back to JBE Digital</Link>
-        <div className="mt-8 max-w-2xl">
-          <p className="text-xs font-bold tracking-[0.25em] text-cyan-300">JBE DIGITAL ACCOUNT</p>
-          <h1 className="mt-3 text-4xl font-black">Your account</h1>
-          <p className="mt-3 text-slate-400">Sign in or create an account to prepare for order tracking and checkout.</p>
-        </div>
-
-        {params.error && <p role="alert" className="mt-6 rounded-xl border border-rose-400/30 bg-rose-400/10 p-4 text-sm text-rose-200">{params.error}</p>}
-        {params.message && <p role="status" className="mt-6 rounded-xl border border-emerald-400/30 bg-emerald-400/10 p-4 text-sm text-emerald-200">{params.message}</p>}
-
-        {user ? (
-          <section className="glass mt-8 max-w-xl rounded-2xl p-7">
-            <p className="text-sm text-slate-400">Signed in as</p>
-            <p className="mt-2 break-all text-lg font-bold">{user.email}</p>
-            <Link href="/account/orders" className="mt-6 inline-flex rounded-xl border border-cyan-300/30 px-5 py-3 font-semibold text-cyan-200">My orders</Link>\n            <form action={signOut} className="mt-4">
-              <button className="rounded-xl border border-white/15 px-5 py-3 font-semibold hover:border-cyan-300/50">Sign out</button>
-            </form>
-          </section>
-        ) : (
-          <div className="mt-8 grid gap-5 md:grid-cols-2">
-            <section className="glass rounded-2xl p-7">
-              <h2 className="text-2xl font-bold">Sign in</h2>
-              <form action={signIn} className="mt-6 space-y-4">
-                <label className="block text-sm text-slate-300">Email
-                  <input name="email" type="email" required autoComplete="email" className="mt-2 w-full rounded-xl border border-white/10 bg-slate-950/70 px-4 py-3 text-white outline-none focus:border-cyan-300" />
-                </label>
-                <label className="block text-sm text-slate-300">Password
-                  <input name="password" type="password" required autoComplete="current-password" className="mt-2 w-full rounded-xl border border-white/10 bg-slate-950/70 px-4 py-3 text-white outline-none focus:border-cyan-300" />
-                </label>
-                <button className="w-full rounded-xl bg-gradient-to-r from-cyan-400 to-violet-500 px-5 py-3 font-bold text-slate-950">Sign in</button>
-              </form>
-            </section>
-
-            <section className="glass rounded-2xl p-7">
-              <h2 className="text-2xl font-bold">Create account</h2>
-              <form action={signUp} className="mt-6 space-y-4">
-                <label className="block text-sm text-slate-300">Full name
-                  <input name="full_name" type="text" autoComplete="name" className="mt-2 w-full rounded-xl border border-white/10 bg-slate-950/70 px-4 py-3 text-white outline-none focus:border-cyan-300" />
-                </label>
-                <label className="block text-sm text-slate-300">Email
-                  <input name="email" type="email" required autoComplete="email" className="mt-2 w-full rounded-xl border border-white/10 bg-slate-950/70 px-4 py-3 text-white outline-none focus:border-cyan-300" />
-                </label>
-                <label className="block text-sm text-slate-300">Password (at least 8 characters)
-                  <input name="password" type="password" minLength={8} required autoComplete="new-password" className="mt-2 w-full rounded-xl border border-white/10 bg-slate-950/70 px-4 py-3 text-white outline-none focus:border-cyan-300" />
-                </label>
-                <button className="w-full rounded-xl border border-cyan-300/40 px-5 py-3 font-bold text-cyan-200 hover:bg-cyan-300/10">Create account</button>
-              </form>
-            </section>
-          </div>
-        )}
+export default async function ProductPage({params}:{params:Promise<{slug:string}>}) {
+  const {slug}=await params;
+  const supabase=await createClient();
+  let product:Product|undefined;
+  if(supabase){const {data}=await supabase.from('products').select('id,name,slug,description,category,price_mmk,badge').eq('slug',slug).eq('is_active',true).maybeSingle();if(data)product=data as Product;}
+  product ??= fallback.find((p)=>p.slug===slug);
+  if(!product) notFound();
+  return <main className="min-h-screen px-5 py-10"><div className="mx-auto max-w-5xl">
+    <Link href="/" className="inline-flex items-center gap-2 text-sm text-cyan-200"><ArrowLeft size={16}/> Back to store</Link>
+    <div className="glass mt-8 grid gap-8 rounded-3xl p-7 md:grid-cols-[1fr_1fr] md:p-10">
+      <div className="grid min-h-72 place-items-center rounded-2xl border border-white/10 bg-gradient-to-br from-cyan-300/10 via-slate-950 to-violet-400/10">
+        {product.category==='Game Top-up'?<Gamepad2 size={84} className="text-cyan-200"/>:<ShoppingBag size={84} className="text-violet-200"/>}
       </div>
-    </main>
-  );
+      <div className="flex flex-col justify-center">
+        <span className="text-xs font-bold tracking-[0.2em] text-cyan-300">{product.category.toUpperCase()}</span>
+        <h1 className="mt-3 text-4xl font-black">{product.name}</h1>
+        {product.badge&&<span className="mt-4 w-fit rounded-full border border-cyan-300/20 bg-cyan-300/5 px-3 py-1 text-xs text-cyan-200">{product.badge}</span>}
+        <p className="mt-5 leading-7 text-slate-400">{product.description}</p>
+        <p className="mt-7 text-2xl font-black text-cyan-200">{money(product.price_mmk)}</p>
+        <p className="mt-2 text-xs text-slate-500">Displayed base price may not represent every package. Confirm the selected package and final amount before payment.</p>
+        <div className="mt-7 flex flex-wrap gap-3"><AddToCart product={{id:product.id,name:product.name,slug:product.slug,price_mmk:product.price_mmk}}/><Link href="/cart" className="rounded-xl border border-white/15 px-6 py-3 font-semibold">View cart</Link></div>
+        <div className="mt-8 flex items-center gap-2 text-xs text-slate-400"><ShieldCheck size={16} className="text-cyan-300"/> Manual payment verification before order processing</div>
+      </div>
+    </div>
+  </div></main>;
 }
