@@ -4,7 +4,7 @@ import { createClient } from '@/lib/supabase/server';
 import VariantPicker from '@/components/variant-picker';
 import { ArrowLeft, Gamepad2, ShoppingBag, ShieldCheck } from 'lucide-react';
 
-type Product = { id:string; name:string; slug:string; description:string|null; category:string; price_mmk:number; badge:string|null };
+type Product = { id:string; name:string; slug:string; description:string|null; category:string; price_mmk:number; badge:string|null; image_url:string|null };
 type Variant = { id:string; name:string; description:string|null; price_mmk:number };
 
 const fallback: Product[] = [
@@ -21,7 +21,7 @@ export default async function ProductPage({params}:{params:Promise<{slug:string}
   const supabase=await createClient();
   let product:Product|undefined;
   if(supabase){
-    const {data}=await supabase.from('products').select('id,name,slug,description,category,price_mmk,badge').eq('slug',slug).eq('is_active',true).maybeSingle();
+    const {data}=await supabase.from('products').select('id,name,slug,description,category,price_mmk,badge,image_url').eq('slug',slug).eq('is_active',true).maybeSingle();
     if(data)product=data as Product;
   }
   product ??= fallback.find((p)=>p.slug===slug);
@@ -32,9 +32,7 @@ export default async function ProductPage({params}:{params:Promise<{slug:string}
   return <main className="min-h-screen px-5 py-10"><div className="mx-auto max-w-5xl">
     <Link href="/" className="inline-flex items-center gap-2 text-sm text-cyan-200"><ArrowLeft size={16}/> Back to store</Link>
     <div className="glass mt-8 grid gap-8 rounded-3xl p-7 md:grid-cols-[1fr_1fr] md:p-10">
-      <div className="grid min-h-72 place-items-center rounded-2xl border border-white/10 bg-gradient-to-br from-cyan-300/10 via-slate-950 to-violet-400/10">
-        {product.category==='Game Top-up'?<Gamepad2 size={84} className="text-cyan-200"/>:<ShoppingBag size={84} className="text-violet-200"/>}
-      </div>
+      <div className="grid min-h-72 overflow-hidden place-items-center rounded-2xl border border-white/10 bg-gradient-to-br from-cyan-300/10 via-slate-950 to-violet-400/10">{product.image_url?<img src={product.image_url} alt={product.name} className="h-full min-h-72 w-full object-cover"/>:product.category==='Game Top-up'?<Gamepad2 size={84} className="text-cyan-200"/>:<ShoppingBag size={84} className="text-violet-200"/>}</div>
       <div className="flex flex-col justify-center">
         <span className="text-xs font-bold tracking-[0.2em] text-cyan-300">{product.category.toUpperCase()}</span>
         <h1 className="mt-3 text-4xl font-black">{product.name}</h1>
