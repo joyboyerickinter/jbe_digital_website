@@ -8,12 +8,12 @@ type Product = { id:string; name:string; slug:string; description:string|null; c
 type Variant = { id:string; name:string; description:string|null; price_mmk:number };
 
 const fallback: Product[] = [
-  {id:'mlbb',name:'Mobile Legends',slug:'mobile-legends',description:'Diamonds, Weekly Pass and event packages',category:'Game Top-up',price_mmk:5100,badge:'Popular'},
-  {id:'pubg',name:'PUBG Mobile',slug:'pubg-mobile',description:'UC packages for your next drop',category:'Game Top-up',price_mmk:4500,badge:'Popular'},
-  {id:'eshop',name:'Nintendo eShop',slug:'nintendo-eshop',description:'Digital gift cards and eShop codes',category:'Game Top-up',price_mmk:20000,badge:'Digital code'},
-  {id:'chatgpt',name:'ChatGPT',slug:'chatgpt',description:'AI plans for work, study and creativity',category:'Digital Products',price_mmk:25000,badge:'AI tools'},
-  {id:'outline',name:'Outline VPN',slug:'outline-vpn',description:'Private and reliable VPN access',category:'Digital Products',price_mmk:0,badge:'Privacy'},
-  {id:'engnovate',name:'Engnovate',slug:'engnovate',description:'English learning and IELTS preparation',category:'Digital Products',price_mmk:64000,badge:'Learning'},
+  {id:'mlbb',name:'Mobile Legends',slug:'mobile-legends',description:'Diamonds, Weekly Pass and event packages',category:'Game Top-up',price_mmk:5100,badge:'Popular',image_url:null},
+  {id:'pubg',name:'PUBG Mobile',slug:'pubg-mobile',description:'UC packages for your next drop',category:'Game Top-up',price_mmk:4500,badge:'Popular',image_url:null},
+  {id:'eshop',name:'Nintendo eShop',slug:'nintendo-eshop',description:'Digital gift cards and eShop codes',category:'Game Top-up',price_mmk:20000,badge:'Digital code',image_url:null},
+  {id:'chatgpt',name:'ChatGPT',slug:'chatgpt',description:'AI plans for work, study and creativity',category:'Digital Products',price_mmk:25000,badge:'AI tools',image_url:null},
+  {id:'outline',name:'Outline VPN',slug:'outline-vpn',description:'Private and reliable VPN access',category:'Digital Products',price_mmk:0,badge:'Privacy',image_url:null},
+  {id:'engnovate',name:'Engnovate',slug:'engnovate',description:'English learning and IELTS preparation',category:'Digital Products',price_mmk:64000,badge:'Learning',image_url:null},
 ];
 
 export default async function ProductPage({params}:{params:Promise<{slug:string}>}) {
