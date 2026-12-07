@@ -30,7 +30,7 @@ export async function signUp(formData: FormData) {
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
-    options: { data: { full_name: fullName }, emailRedirectTo: `${process.env.NEXT_PUBLIC_SITE_URL ?? 'https://jbe-digital-website-joyboyerickinter-5982.vercel.app'}/auth/callback?next=/account` },
+    options: { data: { full_name: fullName }, emailRedirectTo: `${process.env.NEXT_PUBLIC_SITE_URL ?? 'https://jbe-digital-website.vercel.app'}/auth/callback?next=/account` },
   });
   if (error) redirect('/account?error=' + encodeURIComponent(error.message));
 
