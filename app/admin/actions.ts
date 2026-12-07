@@ -13,6 +13,79 @@ async function adminClient(){
  return supabase;
 }
 
+function slugify(value:string){
+ return value.toLowerCase().trim().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,90);
+}
+
+async function uploadProductImage(supabase:Awaited<ReturnType<typeof adminClient>>, file:FormDataEntryValue|null){
+ if(!(file instanceof File)||file.size===0)return null;
+ const allowed:Record<string,string>={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'};
+ const ext=allowed[file.type];
+ if(!ext)throw new Error('Use JPG, PNG or WebP image files only.');
+ if(file.size>5*1024*1024)throw new Error('Image size must be 5 MB or less.');
+ const path=`products/${crypto.randomUUID()}.${ext}`;
+ const {error}=await supabase.storage.from('product-images').upload(path,await file.arrayBuffer(),{contentType:file.type,upsert:false});
+ if(error)throw new Error(error.message);
+ return supabase.storage.from('product-images').getPublicUrl(path).data.publicUrl;
+}
+
+function refreshStore(slug?:string){
+ revalidatePath('/');
+ revalidatePath('/admin');
+ if(slug)revalidatePath('/products/'+slug);
+ revalidatePath('/products/[slug]','page');
+}
+
+export async function createProduct(formData:FormData){
+ const supabase=await adminClient();
+ const name=String(formData.get('name')??'').trim();
+ const slug=slugify(String(formData.get('slug')??'').trim()||name);
+ const category=String(formData.get('category')??'');
+ const description=String(formData.get('description')??'').trim();
+ const badge=String(formData.get('badge')??'').trim();
+ const price=Number(formData.get('price_mmk')??0);
+ if(name.length<2||name.length>120||!slug||!['Game Top-up','Digital Products'].includes(category)||!Number.isSafeInteger(price)||price<0||price>2000000000)redirect('/admin?error=Please%20enter%20valid%20product%20details');
+ try{
+  const image_url=await uploadProductImage(supabase,formData.get('image'));
+  const {error}=await supabase.from('products').insert({name,slug,category,description:description||null,badge:badge||null,price_mmk:price,image_url,is_active:true});
+  if(error)throw new Error(error.message);
+ }catch(error){redirect('/admin?error='+encodeURIComponent(error instanceof Error?error.message:'Could not create product'));}
+ refreshStore(slug);
+ redirect('/admin?message=Product%20created%20successfully');
+}
+
+export async function updateProduct(formData:FormData){
+ const supabase=await adminClient();
+ const id=String(formData.get('product_id')??'');
+ const name=String(formData.get('name')??'').trim();
+ const slug=slugify(String(formData.get('slug')??'').trim()||name);
+ const category=String(formData.get('category')??'');
+ const description=String(formData.get('description')??'').trim();
+ const badge=String(formData.get('badge')??'').trim();
+ const price=Number(formData.get('price_mmk')??0);
+ if(!id||name.length<2||name.length>120||!slug||!['Game Top-up','Digital Products'].includes(category)||!Number.isSafeInteger(price)||price<0||price>2000000000)redirect('/admin?error=Please%20enter%20valid%20product%20details');
+ try{
+  const image_url=await uploadProductImage(supabase,formData.get('image'));
+  const changes:{name:string;slug:string;category:string;description:string|null;badge:string|null;price_mmk:number;image_url?:string}={name,slug,category,description:description||null,badge:badge||null,price_mmk:price};
+  if(image_url)changes.image_url=image_url;
+  const {error}=await supabase.from('products').update(changes).eq('id',id);
+  if(error)throw new Error(error.message);
+ }catch(error){redirect('/admin?error='+encodeURIComponent(error instanceof Error?error.message:'Could not update product'));}
+ refreshStore(slug);
+ redirect('/admin?message=Product%20updated%20successfully');
+}
+
+export async function setProductActive(formData:FormData){
+ const supabase=await adminClient();
+ const id=String(formData.get('product_id')??'');
+ const active=String(formData.get('active')??'')==='true';
+ if(!id)redirect('/admin?error=Invalid%20product');
+ const {error}=await supabase.from('products').update({is_active:active,updated_at:new Date().toISOString()}).eq('id',id);
+ if(error)redirect('/admin?error='+encodeURIComponent(error.message));
+ refreshStore();
+ redirect('/admin?message=Product%20visibility%20updated');
+}
+
 export async function createVariant(formData:FormData){
  const supabase=await adminClient();
  const productId=String(formData.get('product_id')??'');
