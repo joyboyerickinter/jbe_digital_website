@@ -63,7 +63,7 @@ export async function updateProduct(formData:FormData){
  const description=String(formData.get('description')??'').trim();
  const badge=String(formData.get('badge')??'').trim();
  const price=Number(formData.get('price_mmk')??0);
- if(!id||name.length<2||name.length>120||!slug||!['Game Top-up','Digital Products'].includes(category)||!Number.isSafeInteger(price)||price<0||price>2000000000)redirect('/admin?error=Please%20enter%20valid%20product%20details');
+ if(!id||name.length<2||name.length>120||!slug||!['Game Top-up','Digital Products'].includes(category)||!Number.isSafeInteger(price)||price<0||price>2000000000)redirect('/admin/products?error=Please%20enter%20valid%20product%20details');
  try{
   const image_url=await uploadProductImage(supabase,formData.get('image'));
   const changes:{name:string;slug:string;category:string;description:string|null;badge:string|null;price_mmk:number;image_url?:string}={name,slug,category,description:description||null,badge:badge||null,price_mmk:price};
