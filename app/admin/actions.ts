@@ -108,6 +108,25 @@ export async function setVariantActive(formData:FormData){
  revalidatePath('/admin');revalidatePath('/products/[slug]','page');redirect('/admin?message=Package%20updated');
 }
 
+
+export async function updatePaymentMethod(formData:FormData){
+ const supabase=await adminClient();
+ const code=String(formData.get('code')??'');
+ const accountName=String(formData.get('account_name')??'').trim();
+ const accountNumber=String(formData.get('account_number')??'').trim();
+ const instructions=String(formData.get('instructions')??'').trim();
+ const active=String(formData.get('is_active')??'')==='true';
+ if(!['kpay','aya_pay'].includes(code)||accountName.length>120||accountNumber.length>60||instructions.length>500)redirect('/admin?error=Please%20enter%20valid%20payment%20details');
+ if(active&&(!accountName||!accountNumber))redirect('/admin?error=Account%20name%20and%20number%20are%20required%20before%20activating%20a%20payment%20method');
+ const {error}=await supabase.from('payment_methods').update({
+  account_name:accountName,account_number:accountNumber,instructions:instructions||null,
+  is_active:active,updated_at:new Date().toISOString()
+ }).eq('code',code);
+ if(error)redirect('/admin?error='+encodeURIComponent(error.message));
+ revalidatePath('/admin');revalidatePath('/orders/[id]','page');
+ redirect('/admin?message=Payment%20method%20settings%20saved');
+}
+
 export async function updateOrderStatus(formData:FormData){
  const supabase=await adminClient();
  const id=String(formData.get('order_id')??'');
