@@ -1,7 +1,12 @@
 'use client';
-import { useState } from 'react';
-import type { ReactNode } from 'react';
+import type { ReactNode, MouseEvent } from 'react';
+import { useFormStatus } from 'react-dom';
+
 export default function ConfirmSubmitButton({children,message,className}:{children:ReactNode;message:string;className?:string}){
- const [pending,setPending]=useState(false);
- return <button type="submit" disabled={pending} onClick={event=>{if(!window.confirm(message)){event.preventDefault();return;}setPending(true);}} className={className}>{pending?'Please wait…':children}</button>;
+ const {pending}=useFormStatus();
+ function confirmSubmit(event:MouseEvent<HTMLButtonElement>){
+  if(pending)return;
+  if(!window.confirm(message))event.preventDefault();
+ }
+ return <button type="submit" disabled={pending} onClick={confirmSubmit} className={className}>{pending?'Please wait…':children}</button>;
 }
