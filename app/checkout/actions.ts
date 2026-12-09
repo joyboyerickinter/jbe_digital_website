@@ -28,5 +28,5 @@ export async function placeOrder(formData:FormData){
  });
  if(error) redirect('/checkout?error='+encodeURIComponent(error.message));
  const orderId=String(data);
- redirect('/orders/'+encodeURIComponent(orderId));
+ redirect('/orders/'+encodeURIComponent(orderId)+'?new=1');
 }
