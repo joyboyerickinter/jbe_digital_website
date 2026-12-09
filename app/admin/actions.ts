@@ -44,12 +44,12 @@ export async function createProduct(formData:FormData){
  const description=String(formData.get('description')??'').trim();
  const badge=String(formData.get('badge')??'').trim();
  const price=Number(formData.get('price_mmk')??0);
- if(name.length<2||name.length>120||!slug||!['Game Top-up','Digital Products'].includes(category)||!Number.isSafeInteger(price)||price<0||price>2000000000)redirect('/admin?error=Please%20enter%20valid%20product%20details');
+ if(name.length<2||name.length>120||!slug||!['Game Top-up','Digital Products'].includes(category)||!Number.isSafeInteger(price)||price<0||price>2000000000)redirect('/admin/products?error=Please%20enter%20valid%20product%20details');
  try{
   const image_url=await uploadProductImage(supabase,formData.get('image'));
   const {error}=await supabase.from('products').insert({name,slug,category,description:description||null,badge:badge||null,price_mmk:price,image_url,is_active:true});
   if(error)throw new Error(error.message);
- }catch(error){redirect('/admin?error='+encodeURIComponent(error instanceof Error?error.message:'Could not create product'));}
+ }catch(error){redirect('/admin/products?error='+encodeURIComponent(error instanceof Error?error.message:'Could not create product'));}
  refreshStore(slug);
  redirect('/admin/products?message=Product%20created%20successfully');
 }
@@ -70,7 +70,7 @@ export async function updateProduct(formData:FormData){
   if(image_url)changes.image_url=image_url;
   const {error}=await supabase.from('products').update(changes).eq('id',id);
   if(error)throw new Error(error.message);
- }catch(error){redirect('/admin?error='+encodeURIComponent(error instanceof Error?error.message:'Could not update product'));}
+ }catch(error){redirect('/admin/products?error='+encodeURIComponent(error instanceof Error?error.message:'Could not update product'));}
  refreshStore(slug);
  redirect('/admin/products?message=Product%20updated%20successfully');
 }
@@ -79,7 +79,7 @@ export async function setProductActive(formData:FormData){
  const supabase=await adminClient();
  const id=String(formData.get('product_id')??'');
  const active=String(formData.get('active')??'')==='true';
- if(!id)redirect('/admin?error=Invalid%20product');
+ if(!id)redirect('/admin/products?error=Invalid%20product');
  const {error}=await supabase.from('products').update({is_active:active,updated_at:new Date().toISOString()}).eq('id',id);
  if(error)redirect('/admin/products?error='+encodeURIComponent(error.message));
  refreshStore();
@@ -92,9 +92,9 @@ export async function createVariant(formData:FormData){
  const name=String(formData.get('name')??'').trim();
  const description=String(formData.get('description')??'').trim();
  const price=Number(formData.get('price_mmk'));
- if(!productId||name.length<2||name.length>120||!Number.isSafeInteger(price)||price<0||price>2000000000)redirect('/admin?error=Enter%20a%20valid%20package%20and%20price');
+ if(!productId||name.length<2||name.length>120||!Number.isSafeInteger(price)||price<0||price>2000000000)redirect('/admin/products?error=Enter%20a%20valid%20package%20and%20price');
  const {error}=await supabase.from('product_variants').insert({product_id:productId,name,description:description||null,price_mmk:price});
- if(error)redirect('/admin?error='+encodeURIComponent(error.message));
+ if(error)redirect('/admin/products/'+encodeURIComponent(productId)+'/packages?error='+encodeURIComponent(error.message));
  revalidatePath('/admin');revalidatePath('/admin/products');revalidatePath('/products/[slug]','page');redirect('/admin/products/'+encodeURIComponent(productId)+'/packages?message=Package%20created');
 }
 
@@ -102,9 +102,9 @@ export async function setVariantActive(formData:FormData){
  const supabase=await adminClient();
  const id=String(formData.get('variant_id')??'');
  const active=String(formData.get('active')??'')==='true';
- if(!id)redirect('/admin?error=Invalid%20package');
+ if(!id)redirect('/admin/products?error=Invalid%20package');
  const {error}=await supabase.from('product_variants').update({is_active:active,updated_at:new Date().toISOString()}).eq('id',id);
- if(error)redirect('/admin?error='+encodeURIComponent(error.message));
+ if(error)redirect('/admin/products?error='+encodeURIComponent(error.message));
  revalidatePath('/admin');revalidatePath('/admin/products');revalidatePath('/products/[slug]','page');redirect('/admin/products?message=Package%20visibility%20updated');
 }
 
@@ -116,14 +116,14 @@ export async function updatePaymentMethod(formData:FormData){
  const accountNumber=String(formData.get('account_number')??'').trim();
  const instructions=String(formData.get('instructions')??'').trim();
  const active=String(formData.get('is_active')??'')==='true';
- if(!['kpay','aya_pay'].includes(code)||accountName.length>120||accountNumber.length>60||instructions.length>500)redirect('/admin?error=Please%20enter%20valid%20payment%20details');
- if(active&&(!accountName||!accountNumber))redirect('/admin?error=Account%20name%20and%20number%20are%20required%20before%20activating%20a%20payment%20method');
+ if(!['kpay','aya_pay'].includes(code)||accountName.length>120||accountNumber.length>60||instructions.length>500)redirect('/admin/payments?error=Please%20enter%20valid%20payment%20details');
+ if(active&&(!accountName||!accountNumber))redirect('/admin/payments?error=Account%20name%20and%20number%20are%20required%20before%20activating%20a%20payment%20method');
  const {error}=await supabase.from('payment_methods').update({
   account_name:accountName,account_number:accountNumber,instructions:instructions||null,
   is_active:active,updated_at:new Date().toISOString()
  }).eq('code',code);
- if(error)redirect('/admin?error='+encodeURIComponent(error.message));
- revalidatePath('/admin');revalidatePath('/orders/[id]','page');
+ if(error)redirect('/admin/payments?error='+encodeURIComponent(error.message));
+ revalidatePath('/admin');revalidatePath('/admin/payments');revalidatePath('/checkout');revalidatePath('/orders/[id]','page');
  redirect('/admin/payments?message=Payment%20method%20settings%20saved');
 }
 
@@ -132,9 +132,9 @@ export async function updateOrderStatus(formData:FormData){
  const id=String(formData.get('order_id')??'');
  const status=String(formData.get('status')??'');
  const allowed=['pending_payment','payment_review','processing','completed','rejected','cancelled'];
- if(!id||!allowed.includes(status))redirect('/admin?error=Invalid%20order%20status');
+ if(!id||!allowed.includes(status))redirect('/admin/orders?error=Invalid%20order%20status');
  const {error}=await supabase.from('orders').update({status,updated_at:new Date().toISOString()}).eq('id',id);
- if(error)redirect('/admin?error='+encodeURIComponent(error.message));
+ if(error)redirect('/admin/orders?error='+encodeURIComponent(error.message));
  revalidatePath('/admin');revalidatePath('/admin/orders');revalidatePath('/account/orders');revalidatePath('/orders/[id]','page');redirect('/admin/orders?message=Order%20status%20updated');
 }
 
@@ -146,7 +146,7 @@ export async function updateVariant(formData:FormData){
  const name=String(formData.get('name')??'').trim();
  const description=String(formData.get('description')??'').trim();
  const price=Number(formData.get('price_mmk'));
- if(!id||!productId||name.length<2||name.length>120||!Number.isSafeInteger(price)||price<0||price>2000000000)redirect('/admin?error=Enter%20valid%20package%20details');
+ if(!id||!productId||name.length<2||name.length>120||!Number.isSafeInteger(price)||price<0||price>2000000000)redirect('/admin/products?error=Enter%20valid%20package%20details');
  const {error}=await supabase.from('product_variants').update({name,description:description||null,price_mmk:price,updated_at:new Date().toISOString()}).eq('id',id).eq('product_id',productId);
  if(error)redirect('/admin/products/'+encodeURIComponent(productId)+'/packages?error='+encodeURIComponent(error.message));
  revalidatePath('/admin');revalidatePath('/products/[slug]','page');
@@ -157,9 +157,9 @@ export async function deleteVariant(formData:FormData){
  const supabase=await adminClient();
  const id=String(formData.get('variant_id')??'');
  const productId=String(formData.get('product_id')??'');
- if(!id||!productId)redirect('/admin?error=Invalid%20package');
+ if(!id||!productId)redirect('/admin/products?error=Invalid%20package');
  const {error}=await supabase.from('product_variants').delete().eq('id',id).eq('product_id',productId);
- if(error)redirect('/admin?product_id='+encodeURIComponent(productId)+'&error='+encodeURIComponent(error.message));
+ if(error)redirect('/admin/products/'+encodeURIComponent(productId)+'/packages?error='+encodeURIComponent(error.message));
  revalidatePath('/admin');revalidatePath('/products/[slug]','page');
  redirect('/admin/products/'+encodeURIComponent(productId)+'/packages?message=Package%20deleted');
 }
@@ -167,11 +167,11 @@ export async function deleteVariant(formData:FormData){
 export async function deleteProduct(formData:FormData){
  const supabase=await adminClient();
  const id=String(formData.get('product_id')??'');
- if(!id)redirect('/admin?error=Invalid%20product');
+ if(!id)redirect('/admin/products?error=Invalid%20product');
  const {error:variantError}=await supabase.from('product_variants').delete().eq('product_id',id);
- if(variantError)redirect('/admin?product_id='+encodeURIComponent(id)+'&error='+encodeURIComponent(variantError.message));
+ if(variantError)redirect('/admin/products?error='+encodeURIComponent(variantError.message));
  const {error}=await supabase.from('products').delete().eq('id',id);
- if(error)redirect('/admin?product_id='+encodeURIComponent(id)+'&error='+encodeURIComponent(error.message));
+ if(error)redirect('/admin/products?error='+encodeURIComponent(error.message));
  refreshStore();
  redirect('/admin/products?message=Product%20deleted');
 }
