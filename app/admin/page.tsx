@@ -3,20 +3,22 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { createProduct,updateProduct,setProductActive,createVariant,setVariantActive,updateOrderStatus,updatePaymentMethod } from './actions';
 
-type Props={searchParams:Promise<{error?:string;message?:string}>};
+type Props={searchParams:Promise<{error?:string;message?:string;product_id?:string}>};
 const money=(n:number)=>new Intl.NumberFormat('en-US').format(n)+' Ks';
 const statuses=['pending_payment','payment_review','processing','completed','rejected','cancelled'];
 const field='w-full rounded-xl border border-white/10 bg-slate-950/70 px-3 py-3 text-sm text-white outline-none focus:border-cyan-300';
 export default async function AdminPage({searchParams}:Props){
  const params=await searchParams;
+ const selectedProductId=params.product_id??'';
  const supabase=await createClient();if(!supabase)redirect('/account');
  const {data:{user}}=await supabase.auth.getUser();if(!user)redirect('/account');
  if(user.app_metadata?.role!=='admin')return <main className="min-h-screen px-5 py-16"><div className="glass mx-auto max-w-xl rounded-3xl p-8 text-center"><h1 className="text-3xl font-black">Admin access required</h1><p className="mt-3 text-slate-400">This account is not assigned the trusted JBE Digital admin role.</p><Link href="/account" className="mt-6 inline-block rounded-xl border border-white/15 px-5 py-3">Back to account</Link></div></main>;
- const [{data:products},{data:variants},{data:orderRows},{data:paymentMethods}] = await Promise.all([
+ const [{data:products},{data:variants},{data:orderRows},{data:paymentMethods},{data:profiles}] = await Promise.all([
   supabase.from('products').select('id,name,slug,description,category,price_mmk,badge,image_url,is_active').order('sort_order'),
   supabase.from('product_variants').select('id,product_id,name,price_mmk,is_active,description').order('sort_order'),
   supabase.from('orders').select('id,customer_name,customer_phone,total_mmk,status,created_at,payment_method,payment_reference,payment_proof_path').order('created_at',{ascending:false}).limit(50),
-  supabase.from('payment_methods').select('id,code,display_name,account_name,account_number,instructions,is_active').order('sort_order')
+  supabase.from('payment_methods').select('id,code,display_name,account_name,account_number,instructions,is_active').order('sort_order'),
+  supabase.from('profiles').select('id,full_name,phone,role,created_at').order('created_at',{ascending:false}).limit(100)
  ]);
  const orders=await Promise.all((orderRows??[]).map(async order=>{
   let proof_url:string|null=null;
@@ -30,7 +32,8 @@ export default async function AdminPage({searchParams}:Props){
   <div className="flex flex-wrap items-end justify-between gap-4"><div><Link href="/" className="text-sm text-cyan-200">← Storefront</Link><p className="mt-5 text-xs font-bold tracking-[0.2em] text-cyan-300">JBE DIGITAL CONTROL PANEL</p><h1 className="mt-2 text-4xl font-black">Admin Dashboard</h1></div><span className="rounded-full border border-emerald-300/20 bg-emerald-300/5 px-3 py-2 text-xs text-emerald-200">Admin verified</span></div>
   {params.error&&<p role="alert" className="mt-6 rounded-xl border border-rose-400/30 bg-rose-400/10 p-4 text-sm text-rose-200">{params.error}</p>}
   {params.message&&<p role="status" className="mt-6 rounded-xl border border-emerald-400/30 bg-emerald-400/10 p-4 text-sm text-emerald-200">{params.message}</p>}
-  <section className="mt-9"><h2 className="text-2xl font-bold">Payment account settings</h2><p className="mt-2 text-sm text-slate-400">Add the official receiving account details customers will see during checkout. Activate a method only after checking the account information.</p>
+  <nav className="mt-7 grid grid-cols-2 gap-3 md:grid-cols-4">{[{href:'#products',label:'Products Management',hint:'Products & packages'},{href:'#payments',label:'Payment Method Management',hint:'KBZPay / AYA Pay'},{href:'#orders',label:'Order Management',hint:'Review & fulfillment'},{href:'#users',label:'User Management',hint:'Customer accounts'}].map(item=><a key={item.href} href={item.href} className="glass rounded-xl border border-white/10 p-4 hover:border-cyan-300/40"><strong className="block text-sm text-cyan-200">{item.label}</strong><span className="mt-1 block text-xs text-slate-500">{item.hint}</span></a>)}</nav>
+  <section id="payments" className="mt-9 scroll-mt-8"><h2 className="text-2xl font-bold">Payment Method Management</h2><p className="mt-2 text-sm text-slate-400">Add the official receiving account details customers will see during checkout. Activate a method only after checking the account information.</p>
    <div className="mt-5 grid gap-4 md:grid-cols-2">{(paymentMethods??[]).map(method=><form key={method.code} action={updatePaymentMethod} className="glass space-y-3 rounded-2xl p-5">
     <input type="hidden" name="code" value={method.code}/>
     <h3 className="font-bold text-cyan-200">{method.display_name}</h3>
@@ -41,7 +44,7 @@ export default async function AdminPage({searchParams}:Props){
     <button className="w-full rounded-xl border border-cyan-300/30 px-4 py-3 text-sm font-bold text-cyan-200">Save payment account</button>
    </form>)}</div>
   </section>
-  <section className="mt-9"><h2 className="text-2xl font-bold">Add a new product</h2><p className="mt-2 text-sm text-slate-400">Create a storefront product and optionally upload its cover image. Images: JPG, PNG or WebP, up to 5 MB.</p>
+  <section id="products" className="mt-9 scroll-mt-8"><h2 className="text-2xl font-bold">Products Management</h2><h3 className="mt-5 text-xl font-semibold">Add a new product</h3><p className="mt-2 text-sm text-slate-400">Create a storefront product and optionally upload its cover image. Images: JPG, PNG or WebP, up to 5 MB.</p>
    <form action={createProduct} encType="multipart/form-data" className="glass mt-5 grid gap-4 rounded-2xl p-5 md:grid-cols-2">
     <label className="space-y-2 text-sm text-slate-300">Product name<input name="name" required minLength={2} maxLength={120} placeholder="e.g. Canva Pro" className={field}/></label>
     <label className="space-y-2 text-sm text-slate-300">URL slug (optional)<input name="slug" maxLength={90} placeholder="canva-pro (auto from name)" className={field}/></label>
@@ -53,8 +56,9 @@ export default async function AdminPage({searchParams}:Props){
     <div className="md:col-span-2"><button className="rounded-xl bg-cyan-300 px-6 py-3 font-bold text-slate-950">＋ Create product</button></div>
    </form>
   </section>
-  <section className="mt-12"><h2 className="text-2xl font-bold">Manage products & packages</h2><p className="mt-2 text-sm text-slate-400">Edit product information, replace images, publish or hide products, and manage package pricing.</p>
-   <div className="mt-5 grid gap-5 md:grid-cols-2">{(products??[]).map(product=><article key={product.id} className="glass rounded-2xl p-5">
+  <section className="mt-8"><h3 className="text-xl font-semibold">Manage products & packages</h3><p className="mt-2 text-sm text-slate-400">Edit product information, replace images, publish or hide products, and manage package pricing.</p>
+   <form method="get" action="/admin" className="glass mt-5 flex flex-wrap items-end gap-3 rounded-2xl p-4"><label className="min-w-0 flex-1 text-sm text-slate-300">Select a product<select name="product_id" defaultValue={selectedProductId} required className={field+" mt-2"}><option value="">Choose a product…</option>{(products??[]).map(product=><option key={product.id} value={product.id}>{product.name}</option>)}</select></label><button className="rounded-xl bg-cyan-300 px-5 py-3 text-sm font-bold text-slate-950">Open product</button></form>
+   {!selectedProductId?<p className="mt-4 rounded-xl border border-white/10 p-5 text-sm text-slate-400">Select a product above to view and manage its details and packages. Product and package lists are not expanded by default.</p>:<div className="mt-5 grid gap-5 md:grid-cols-2">{(products??[]).filter(product=>product.id===selectedProductId).map(product=><article key={product.id} className="glass rounded-2xl p-5">
     <div className="flex items-center gap-4">{product.image_url?<img src={product.image_url} alt={product.name} className="h-16 w-16 rounded-xl border border-white/10 object-cover"/>:<div className="grid h-16 w-16 place-items-center rounded-xl bg-white/5 text-xs text-slate-500">No image</div>}<div className="min-w-0"><h3 className="font-bold">{product.name}</h3><p className="truncate text-xs text-slate-500">{product.slug}</p><span className={product.is_active?'text-xs text-emerald-300':'text-xs text-amber-300'}>{product.is_active?'Published':'Hidden'}</span></div></div>
     <form action={updateProduct} encType="multipart/form-data" className="mt-4 grid gap-3 border-t border-white/10 pt-4">
      <input type="hidden" name="product_id" value={product.id}/>
@@ -80,5 +84,6 @@ export default async function AdminPage({searchParams}:Props){
       <p className="mt-2 text-xs text-slate-400">Payment: {order.payment_method??'Not submitted'} · Transaction: {order.payment_reference??'—'}</p>
       {order.proof_url&&<a href={order.proof_url} target="_blank" rel="noreferrer" className="mt-2 inline-block text-xs font-semibold text-cyan-200 underline">View payment screenshot</a>}</div><form action={updateOrderStatus} className="flex flex-wrap items-center gap-2"><input type="hidden" name="order_id" value={order.id}/><select name="status" defaultValue={order.status} className="rounded-lg border border-white/15 bg-slate-950 px-3 py-2 text-sm">{statuses.map(status=><option key={status} value={status}>{status.replaceAll('_',' ')}</option>)}</select><button className="rounded-lg border border-cyan-300/30 px-3 py-2 text-sm font-semibold text-cyan-200">Update</button></form></article>)}</div>
   </section>
+  <section id="users" className="mt-12 scroll-mt-8"><h2 className="text-2xl font-bold">User Management</h2><p className="mt-2 text-sm text-slate-400">Customer profiles registered in JBE Digital. Admin privileges remain controlled securely through Supabase Auth.</p><div className="mt-5 space-y-3">{(profiles??[]).length===0?<div className="glass rounded-xl p-5 text-sm text-slate-400">No customer profiles found.</div>:(profiles??[]).map(profile=><article key={profile.id} className="glass flex flex-wrap items-center justify-between gap-3 rounded-xl p-4"><div><p className="font-semibold">{profile.full_name||"Unnamed customer"}</p><p className="mt-1 text-xs text-slate-400">{profile.phone||"No phone number"} · {profile.id}</p></div><span className="rounded-full border border-white/10 px-3 py-1 text-xs text-slate-300">{profile.role}</span></article>)}</div></section>
  </div></main>;
 }
