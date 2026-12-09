@@ -102,10 +102,11 @@ export async function setVariantActive(formData:FormData){
  const supabase=await adminClient();
  const id=String(formData.get('variant_id')??'');
  const active=String(formData.get('active')??'')==='true';
- if(!id)redirect('/admin/products?error=Invalid%20package');
+ const productId=String(formData.get('product_id')??'');
+ if(!id||!productId)redirect('/admin/products?error=Invalid%20package');
  const {error}=await supabase.from('product_variants').update({is_active:active,updated_at:new Date().toISOString()}).eq('id',id);
- if(error)redirect('/admin/products?error='+encodeURIComponent(error.message));
- revalidatePath('/admin');revalidatePath('/admin/products');revalidatePath('/products/[slug]','page');redirect('/admin/products?message=Package%20visibility%20updated');
+ if(error)redirect('/admin/products/'+encodeURIComponent(productId)+'/packages?error='+encodeURIComponent(error.message));
+ revalidatePath('/admin');revalidatePath('/admin/products');revalidatePath('/products/[slug]','page');redirect('/admin/products/'+encodeURIComponent(productId)+'/packages?message=Package%20visibility%20updated');
 }
 
 
