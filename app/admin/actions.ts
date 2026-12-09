@@ -137,3 +137,41 @@ export async function updateOrderStatus(formData:FormData){
  if(error)redirect('/admin?error='+encodeURIComponent(error.message));
  revalidatePath('/admin');revalidatePath('/account/orders');revalidatePath('/orders/[id]','page');redirect('/admin?message=Order%20status%20updated');
 }
+
+
+export async function updateVariant(formData:FormData){
+ const supabase=await adminClient();
+ const id=String(formData.get('variant_id')??'');
+ const productId=String(formData.get('product_id')??'');
+ const name=String(formData.get('name')??'').trim();
+ const description=String(formData.get('description')??'').trim();
+ const price=Number(formData.get('price_mmk'));
+ if(!id||!productId||name.length<2||name.length>120||!Number.isSafeInteger(price)||price<0||price>2000000000)redirect('/admin?error=Enter%20valid%20package%20details');
+ const {error}=await supabase.from('product_variants').update({name,description:description||null,price_mmk:price,updated_at:new Date().toISOString()}).eq('id',id).eq('product_id',productId);
+ if(error)redirect('/admin?product_id='+encodeURIComponent(productId)+'&error='+encodeURIComponent(error.message));
+ revalidatePath('/admin');revalidatePath('/products/[slug]','page');
+ redirect('/admin?product_id='+encodeURIComponent(productId)+'&message=Package%20updated');
+}
+
+export async function deleteVariant(formData:FormData){
+ const supabase=await adminClient();
+ const id=String(formData.get('variant_id')??'');
+ const productId=String(formData.get('product_id')??'');
+ if(!id||!productId)redirect('/admin?error=Invalid%20package');
+ const {error}=await supabase.from('product_variants').delete().eq('id',id).eq('product_id',productId);
+ if(error)redirect('/admin?product_id='+encodeURIComponent(productId)+'&error='+encodeURIComponent(error.message));
+ revalidatePath('/admin');revalidatePath('/products/[slug]','page');
+ redirect('/admin?product_id='+encodeURIComponent(productId)+'&message=Package%20deleted');
+}
+
+export async function deleteProduct(formData:FormData){
+ const supabase=await adminClient();
+ const id=String(formData.get('product_id')??'');
+ if(!id)redirect('/admin?error=Invalid%20product');
+ const {error:variantError}=await supabase.from('product_variants').delete().eq('product_id',id);
+ if(variantError)redirect('/admin?product_id='+encodeURIComponent(id)+'&error='+encodeURIComponent(variantError.message));
+ const {error}=await supabase.from('products').delete().eq('id',id);
+ if(error)redirect('/admin?product_id='+encodeURIComponent(id)+'&error='+encodeURIComponent(error.message));
+ refreshStore();
+ redirect('/admin?message=Product%20deleted');
+}
