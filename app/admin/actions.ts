@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
+import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 
 async function adminClient(){
  const supabase=await createClient();
@@ -226,4 +227,27 @@ export async function deleteProduct(formData:FormData){
  if(error)redirect('/admin/products?error='+encodeURIComponent(error.message));
  refreshStore();
  redirect('/admin/products?message=Product%20deleted%20successfully');
+}
+
+
+export async function deleteCustomer(formData:FormData){
+ const supabase=await adminClient();
+ const userId=String(formData.get('user_id')??'');
+ if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId))redirect('/admin/users?error=Invalid%20user');
+ const {data:{user:currentUser}}=await supabase.auth.getUser();
+ if(currentUser?.id===userId)redirect('/admin/users?error=You%20cannot%20delete%20your%20own%20admin%20account');
+ const serviceKey=process.env.SUPABASE_SERVICE_ROLE_KEY;
+ const supabaseUrl=process.env.NEXT_PUBLIC_SUPABASE_URL;
+ if(!serviceKey||!supabaseUrl)redirect('/admin/users?error=Configure%20SUPABASE_SERVICE_ROLE_KEY%20in%20Vercel%20Environment%20Variables%20to%20manage%20user%20accounts');
+ const admin=createSupabaseClient(supabaseUrl,serviceKey,{auth:{autoRefreshToken:false,persistSession:false}});
+ const {data:target,error:targetError}=await admin.auth.admin.getUserById(userId);
+ if(targetError||!target.user)redirect('/admin/users?error=User%20account%20not%20found');
+ if(target.user.app_metadata?.role==='admin')redirect('/admin/users?error=Admin%20accounts%20cannot%20be%20deleted%20from%20this%20page');
+ // Preserve financial/order history while removing the account's personal linkage.
+ const {error:unlinkError}=await supabase.from('orders').update({user_id:null}).eq('user_id',userId);
+ if(unlinkError)redirect('/admin/users?error='+encodeURIComponent('Could not preserve order history: '+unlinkError.message));
+ const {error:deleteError}=await admin.auth.admin.deleteUser(userId);
+ if(deleteError)redirect('/admin/users?error='+encodeURIComponent(deleteError.message));
+ revalidatePath('/admin/users');revalidatePath('/admin/orders');revalidatePath('/admin');
+ redirect('/admin/users?message=Customer%20account%20deleted%3B%20order%20history%20preserved');
 }
