@@ -129,6 +129,25 @@ export async function addPaymentMethod(formData:FormData){
  redirect('/admin/payments?message=Payment%20method%20added%20successfully');
 }
 
+export async function deletePaymentMethod(formData:FormData){
+ const supabase=await adminClient();
+ const code=String(formData.get('code')??'');
+ if(!/^[a-z0-9_]{2,80}$/.test(code))redirect('/admin/payments?error=Invalid%20payment%20method');
+
+ const {data:used,error:usageError}=await supabase.from('orders').select('id').eq('payment_method',code).limit(1).maybeSingle();
+ if(usageError)redirect('/admin/payments?error='+encodeURIComponent(usageError.message));
+ if(used){
+  const {error}=await supabase.from('payment_methods').update({is_active:false,updated_at:new Date().toISOString()}).eq('code',code);
+  if(error)redirect('/admin/payments?error='+encodeURIComponent(error.message));
+  revalidatePath('/admin');revalidatePath('/admin/payments');revalidatePath('/checkout');revalidatePath('/orders/[id]','page');
+  redirect('/admin/payments?message=This%20method%20has%20order%20history%2C%20so%20it%20was%20disabled%20instead%20of%20deleted');
+ }
+ const {error}=await supabase.from('payment_methods').delete().eq('code',code);
+ if(error)redirect('/admin/payments?error='+encodeURIComponent(error.message));
+ revalidatePath('/admin');revalidatePath('/admin/payments');revalidatePath('/checkout');revalidatePath('/orders/[id]','page');
+ redirect('/admin/payments?message=Payment%20method%20deleted%20successfully');
+}
+
 export async function updatePaymentMethod(formData:FormData){
  const supabase=await adminClient();
  const code=String(formData.get('code')??'');
