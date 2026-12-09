@@ -6,7 +6,7 @@ import ClearCartOnMount from '@/components/clear-cart-on-mount';
 
 const money=(n:number)=>new Intl.NumberFormat('en-US').format(n)+' Ks';
 const labels:Record<string,string>={pending_payment:'Pending payment',payment_review:'Payment under review',processing:'Processing',completed:'Completed',rejected:'Rejected',cancelled:'Cancelled'};
-type Props={params:Promise<{id:string}>;searchParams:Promise<{error?:string;message?:string;new?:string}>};
+type Props={params:Promise<{id:string}>;searchParams:Promise<{error?:string;message?:string;new?:string;method?:string}>};
 export default async function OrderPage({params,searchParams}:Props){
  const {id}=await params;
  const query=await searchParams;
@@ -45,7 +45,7 @@ export default async function OrderPage({params,searchParams}:Props){
      </div>)}</div>
      <form action={submitOrderPayment} encType="multipart/form-data" className="mt-6 space-y-4 rounded-2xl border border-cyan-300/15 bg-cyan-300/5 p-5">
       <input type="hidden" name="order_id" value={order.id}/>
-      <label className="block text-sm text-slate-300">Payment method<select name="payment_method" required className="mt-2 w-full rounded-xl border border-white/10 bg-slate-950 px-4 py-3 text-white">{methods.map(method=><option key={method.code} value={method.code}>{method.display_name}</option>)}</select></label>
+      <label className="block text-sm text-slate-300">Payment method<select name="payment_method" defaultValue={query.method??methods[0]?.code??""} required className="mt-2 w-full rounded-xl border border-white/10 bg-slate-950 px-4 py-3 text-white">{methods.map(method=><option key={method.code} value={method.code}>{method.display_name}</option>)}</select></label>
       <label className="block text-sm text-slate-300">Transaction reference / Transaction ID<input name="payment_reference" required minLength={3} maxLength={100} placeholder="Enter the reference shown in your payment app" className="mt-2 w-full rounded-xl border border-white/10 bg-slate-950 px-4 py-3 text-white"/></label>
       <label className="block text-sm text-slate-300">Payment screenshot (JPG, PNG or WebP; max 5 MB)<input name="payment_proof" type="file" accept="image/jpeg,image/png,image/webp" required className="mt-2 w-full rounded-xl border border-white/10 bg-slate-950 px-4 py-3 text-white"/></label>
       <button className="w-full rounded-xl bg-gradient-to-r from-cyan-400 to-violet-500 px-5 py-3 font-bold text-slate-950">Submit payment for review</button>
