@@ -111,6 +111,24 @@ export async function setVariantActive(formData:FormData){
 }
 
 
+
+export async function addPaymentMethod(formData:FormData){
+ const supabase=await adminClient();
+ const displayName=String(formData.get('display_name')??'').trim();
+ const accountName=String(formData.get('account_name')??'').trim();
+ const accountNumber=String(formData.get('account_number')??'').trim();
+ const instructions=String(formData.get('instructions')??'').trim();
+ const code=slugify(displayName).replace(/-/g,'_').slice(0,80);
+ if(displayName.length<2||displayName.length>80||!code||accountName.length>120||accountNumber.length>60||instructions.length>500)redirect('/admin/payments?error=Please%20enter%20valid%20payment%20method%20details');
+ const {data:existing,error:lookupError}=await supabase.from('payment_methods').select('id').eq('code',code).maybeSingle();
+ if(lookupError)redirect('/admin/payments?error='+encodeURIComponent(lookupError.message));
+ if(existing)redirect('/admin/payments?error=That%20payment%20method%20already%20exists');
+ const {error}=await supabase.from('payment_methods').insert({code,display_name:displayName,account_name:accountName||null,account_number:accountNumber||null,instructions:instructions||null,is_active:false,sort_order:999});
+ if(error)redirect('/admin/payments?error='+encodeURIComponent(error.message));
+ revalidatePath('/admin/payments');revalidatePath('/checkout');revalidatePath('/orders/[id]','page');
+ redirect('/admin/payments?message=Payment%20method%20added%20successfully');
+}
+
 export async function updatePaymentMethod(formData:FormData){
  const supabase=await adminClient();
  const code=String(formData.get('code')??'');
@@ -118,7 +136,7 @@ export async function updatePaymentMethod(formData:FormData){
  const accountNumber=String(formData.get('account_number')??'').trim();
  const instructions=String(formData.get('instructions')??'').trim();
  const active=String(formData.get('is_active')??'')==='true';
- if(!['kpay','aya_pay'].includes(code)||accountName.length>120||accountNumber.length>60||instructions.length>500)redirect('/admin/payments?error=Please%20enter%20valid%20payment%20details');
+ if(!/^[a-z0-9_-]{2,80}$/.test(code)||accountName.length>120||accountNumber.length>60||instructions.length>500)redirect('/admin/payments?error=Please%20enter%20valid%20payment%20details');
  if(active&&(!accountName||!accountNumber))redirect('/admin/payments?error=Account%20name%20and%20number%20are%20required%20before%20activating%20a%20payment%20method');
  const {error}=await supabase.from('payment_methods').update({
   account_name:accountName,account_number:accountNumber,instructions:instructions||null,
@@ -170,10 +188,23 @@ export async function deleteProduct(formData:FormData){
  const supabase=await adminClient();
  const id=String(formData.get('product_id')??'');
  if(!id)redirect('/admin/products?error=Invalid%20product');
+
+ // Keep historical order records intact. Products already used in an order are archived instead of hard-deleted.
+ const {data:history,error:historyError}=await supabase.from('order_items').select('id').eq('product_id',id).limit(1).maybeSingle();
+ if(historyError)redirect('/admin/products?error='+encodeURIComponent(historyError.message));
+ if(history){
+  const {error:variantError}=await supabase.from('product_variants').update({is_active:false,updated_at:new Date().toISOString()}).eq('product_id',id);
+  if(variantError)redirect('/admin/products?error='+encodeURIComponent(variantError.message));
+  const {error}=await supabase.from('products').update({is_active:false,updated_at:new Date().toISOString()}).eq('id',id);
+  if(error)redirect('/admin/products?error='+encodeURIComponent(error.message));
+  refreshStore();
+  redirect('/admin/products?message=Product%20was%20archived%20because%20it%20has%20order%20history');
+ }
+
  const {error:variantError}=await supabase.from('product_variants').delete().eq('product_id',id);
  if(variantError)redirect('/admin/products?error='+encodeURIComponent(variantError.message));
  const {error}=await supabase.from('products').delete().eq('id',id);
  if(error)redirect('/admin/products?error='+encodeURIComponent(error.message));
  refreshStore();
- redirect('/admin/products?message=Product%20deleted');
+ redirect('/admin/products?message=Product%20deleted%20successfully');
 }
