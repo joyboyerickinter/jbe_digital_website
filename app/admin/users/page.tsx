@@ -1,2 +1,79 @@
-import Link from 'next/link';import {redirect} from 'next/navigation';import {createClient} from '@/lib/supabase/server';
-export default async function Users(){const s=await createClient();if(!s)redirect('/account');const {data:{user}}=await s.auth.getUser();if(!user)redirect('/account');if(user.app_metadata?.role!=='admin')redirect('/admin');const {data:users}=await s.from('profiles').select('id,full_name,phone,role,created_at').order('created_at',{ascending:false}).limit(200);return <main className="min-h-screen px-5 py-10"><div className="mx-auto max-w-5xl"><Link href="/admin" className="text-sm text-cyan-200">← Dashboard</Link><h1 className="mt-6 text-3xl font-black">User Management</h1><p className="mt-2 text-sm text-slate-400">Customer profiles registered with JBE Digital.</p><div className="mt-7 space-y-3">{!users?.length?<div className="glass rounded-2xl p-8 text-center text-sm text-slate-400">No user profiles found.</div>:users.map(u=><article key={u.id} className="glass flex flex-wrap items-center justify-between gap-3 rounded-xl p-5"><div><p className="font-semibold">{u.full_name||'Unnamed customer'}</p><p className="mt-1 text-sm text-slate-400">{u.phone||'No phone number'}</p><p className="mt-1 break-all text-xs text-slate-600">{u.id}</p></div><div className="text-right"><span className="rounded-full border border-white/10 px-3 py-1 text-xs text-slate-300">{u.role}</span><p className="mt-2 text-xs text-slate-500">{u.created_at?new Date(u.created_at).toLocaleDateString('en-GB'):'—'}</p></div></article>)}</div></div></main>}
+import Link from 'next/link';
+import {redirect} from 'next/navigation';
+import {createClient} from '@/lib/supabase/server';
+
+type Period='daily'|'monthly'|'yearly';
+type Props={searchParams:Promise<{period?:string}>};
+type CustomerStat={userId:string;name:string;phone:string;orders:number;spent:number;lastOrder:string};
+
+const money=(amount:number)=>new Intl.NumberFormat('en-US').format(amount)+' Ks';
+const dateLabel=(date:string)=>new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Yangon',day:'2-digit',month:'short',year:'numeric'}).format(new Date(date));
+const periodTitle:Record<Period,string>={daily:'Today',monthly:'This Month',yearly:'This Year'};
+
+function rangeFor(period:Period){
+ const parts=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Yangon',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+ const year=Number(parts.find(p=>p.type==='year')?.value);
+ const month=Number(parts.find(p=>p.type==='month')?.value);
+ const day=Number(parts.find(p=>p.type==='day')?.value);
+ const utc=(y:number,m:number,d:number)=>new Date(Date.UTC(y,m-1,d,-6,-30));
+ if(period==='daily')return {start:utc(year,month,day),end:utc(year,month,day+1)};
+ if(period==='monthly')return {start:utc(year,month,1),end:utc(year,month+1,1)};
+ return {start:utc(year,1,1),end:utc(year+1,1,1)};
+}
+
+export default async function Users({searchParams}:Props){
+ const params=await searchParams;
+ const period:Period=params.period==='daily'||params.period==='yearly'?params.period:'monthly';
+ const range=rangeFor(period);
+ const s=await createClient();if(!s)redirect('/account');
+ const {data:{user}}=await s.auth.getUser();if(!user)redirect('/account');if(user.app_metadata?.role!=='admin')redirect('/admin');
+
+ const [{data:profiles,error:profilesError},{data:orders,error:ordersError}]=await Promise.all([
+  s.from('profiles').select('id,full_name,phone,role,created_at').order('created_at',{ascending:false}).limit(1000),
+  s.from('orders').select('user_id,customer_name,customer_phone,total_mmk,created_at').eq('status','completed').gte('created_at',range.start.toISOString()).lt('created_at',range.end.toISOString()).not('user_id','is',null).order('created_at',{ascending:false}).limit(5000)
+ ]);
+
+ const stats=new Map<string,CustomerStat>();
+ for(const order of orders??[]){
+  if(!order.user_id)continue;
+  const existing=stats.get(order.user_id);
+  if(existing){existing.orders+=1;existing.spent+=Number(order.total_mmk)||0;}
+  else stats.set(order.user_id,{userId:order.user_id,name:order.customer_name||'Unnamed customer',phone:order.customer_phone||'—',orders:1,spent:Number(order.total_mmk)||0,lastOrder:order.created_at});
+ }
+ const profileById=new Map((profiles??[]).map(p=>[p.id,p]));
+ const leaderboard=[...stats.values()].map(stat=>{
+  const profile=profileById.get(stat.userId);
+  return {...stat,name:profile?.full_name||stat.name,phone:profile?.phone||stat.phone};
+ }).sort((a,b)=>b.orders-a.orders||b.spent-a.spent).slice(0,5);
+ const customers=(profiles??[]).map(p=>({id:p.id,name:p.full_name||'Unnamed customer',phone:p.phone||'—',role:p.role,created_at:p.created_at,orders:stats.get(p.id)?.orders??0,spent:stats.get(p.id)?.spent??0})).sort((a,b)=>b.orders-a.orders||b.spent-a.spent);
+
+ return <main className="min-h-screen px-5 py-10"><div className="mx-auto max-w-6xl">
+  <Link href="/admin" className="text-sm text-cyan-200">← Dashboard</Link>
+  <h1 className="mt-6 text-3xl font-black">User Management</h1>
+  <p className="mt-2 text-sm text-slate-400">Customer purchase activity and top customers. Only completed orders are counted as purchases.</p>
+
+  <div className="mt-7 flex flex-wrap gap-2">
+   {(['daily','monthly','yearly'] as Period[]).map(p=><Link key={p} href={'/admin/users?period='+p} className={'rounded-xl border px-5 py-2.5 text-sm font-semibold transition '+(period===p?'border-cyan-300 bg-cyan-300 text-slate-950':'border-white/10 bg-white/5 text-slate-300 hover:border-cyan-300/40')}>{p==='daily'?'Daily':p==='monthly'?'Monthly':'Yearly'}</Link>)}
+  </div>
+
+  <section className="glass mt-6 overflow-hidden rounded-2xl">
+   <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 p-5"><div><h2 className="text-xl font-bold">Top 5 Customers</h2><p className="mt-1 text-xs text-slate-400">{periodTitle[period]} · Ranked by completed order count</p></div><span className="rounded-full border border-cyan-300/20 px-3 py-1 text-xs text-cyan-200">{leaderboard.length} ranked</span></div>
+   <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-left text-sm">
+    <thead className="bg-white/5 text-xs uppercase tracking-wider text-slate-400"><tr><th className="px-5 py-4">Rank</th><th className="px-5 py-4">Customer</th><th className="px-5 py-4">Phone</th><th className="px-5 py-4 text-right">Orders</th><th className="px-5 py-4 text-right">Total Purchased</th></tr></thead>
+    <tbody className="divide-y divide-white/10">
+     {ordersError?<tr><td colSpan={5} className="px-5 py-8 text-center text-rose-200">{ordersError.message}</td></tr>:!leaderboard.length?<tr><td colSpan={5} className="px-5 py-10 text-center text-slate-400">No completed orders found for {periodTitle[period].toLowerCase()}.</td></tr>:leaderboard.map((c,i)=><tr key={c.userId} className="hover:bg-white/[0.03]"><td className="px-5 py-4"><span className={'inline-flex h-8 w-8 items-center justify-center rounded-full text-sm font-black '+(i===0?'bg-amber-300 text-slate-950':'bg-white/10 text-slate-200')}>#{i+1}</span></td><td className="px-5 py-4 font-semibold text-white">{c.name}</td><td className="px-5 py-4 text-slate-400">{c.phone}</td><td className="px-5 py-4 text-right tabular-nums">{c.orders}</td><td className="px-5 py-4 text-right font-bold tabular-nums text-cyan-200">{money(c.spent)}</td></tr>)}
+    </tbody>
+   </table></div>
+  </section>
+
+  <section className="mt-9">
+   <div className="mb-4"><h2 className="text-xl font-bold">Customer Directory</h2><p className="mt-1 text-xs text-slate-400">Each customer’s completed order count and total purchase amount for {periodTitle[period].toLowerCase()}.</p></div>
+   <div className="glass overflow-hidden rounded-2xl"><div className="overflow-x-auto"><table className="w-full min-w-[850px] text-left text-sm">
+    <thead className="bg-white/5 text-xs uppercase tracking-wider text-slate-400"><tr><th className="px-5 py-4">Customer</th><th className="px-5 py-4">Phone</th><th className="px-5 py-4">Role</th><th className="px-5 py-4">Joined</th><th className="px-5 py-4 text-right">Orders</th><th className="px-5 py-4 text-right">Purchased</th></tr></thead>
+    <tbody className="divide-y divide-white/10">
+     {profilesError?<tr><td colSpan={6} className="px-5 py-8 text-center text-rose-200">{profilesError.message}</td></tr>:!customers.length?<tr><td colSpan={6} className="px-5 py-8 text-center text-slate-400">No user profiles found.</td></tr>:customers.map(c=><tr key={c.id} className="hover:bg-white/[0.03]"><td className="px-5 py-4"><div className="font-semibold">{c.name}</div><div className="mt-1 break-all text-[11px] text-slate-600">{c.id}</div></td><td className="px-5 py-4 text-slate-400">{c.phone}</td><td className="px-5 py-4"><span className="rounded-full border border-white/10 px-3 py-1 text-xs text-slate-300">{c.role}</span></td><td className="px-5 py-4 text-slate-400">{c.created_at?dateLabel(c.created_at):'—'}</td><td className="px-5 py-4 text-right tabular-nums">{c.orders}</td><td className="px-5 py-4 text-right font-semibold tabular-nums text-cyan-200">{money(c.spent)}</td></tr>)}
+    </tbody>
+   </table></div></div>
+  </section>
+ </div></main>;
+}
