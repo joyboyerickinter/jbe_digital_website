@@ -32,6 +32,7 @@ async function uploadProductImage(supabase:Awaited<ReturnType<typeof adminClient
 function refreshStore(slug?:string){
  revalidatePath('/');
  revalidatePath('/admin');
+ revalidatePath('/admin/products');
  if(slug)revalidatePath('/products/'+slug);
  revalidatePath('/products/[slug]','page');
 }
@@ -95,7 +96,7 @@ export async function createVariant(formData:FormData){
  if(!productId||name.length<2||name.length>120||!Number.isSafeInteger(price)||price<0||price>2000000000)redirect('/admin/products?error=Enter%20a%20valid%20package%20and%20price');
  const {error}=await supabase.from('product_variants').insert({product_id:productId,name,description:description||null,price_mmk:price});
  if(error)redirect('/admin/products/'+encodeURIComponent(productId)+'/packages?error='+encodeURIComponent(error.message));
- revalidatePath('/admin');revalidatePath('/admin/products');revalidatePath('/products/[slug]','page');redirect('/admin/products/'+encodeURIComponent(productId)+'/packages?message=Package%20created');
+ revalidatePath('/admin');revalidatePath('/admin/products');revalidatePath('/admin/products/'+productId+'/packages');revalidatePath('/products/[slug]','page');redirect('/admin/products/'+encodeURIComponent(productId)+'/packages?message=Package%20created');
 }
 
 export async function setVariantActive(formData:FormData){
@@ -106,7 +107,7 @@ export async function setVariantActive(formData:FormData){
  if(!id||!productId)redirect('/admin/products?error=Invalid%20package');
  const {error}=await supabase.from('product_variants').update({is_active:active,updated_at:new Date().toISOString()}).eq('id',id);
  if(error)redirect('/admin/products/'+encodeURIComponent(productId)+'/packages?error='+encodeURIComponent(error.message));
- revalidatePath('/admin');revalidatePath('/admin/products');revalidatePath('/products/[slug]','page');redirect('/admin/products/'+encodeURIComponent(productId)+'/packages?message=Package%20visibility%20updated');
+ revalidatePath('/admin');revalidatePath('/admin/products');revalidatePath('/admin/products/'+productId+'/packages');revalidatePath('/products/[slug]','page');redirect('/admin/products/'+encodeURIComponent(productId)+'/packages?message=Package%20visibility%20updated');
 }
 
 
@@ -150,7 +151,7 @@ export async function updateVariant(formData:FormData){
  if(!id||!productId||name.length<2||name.length>120||!Number.isSafeInteger(price)||price<0||price>2000000000)redirect('/admin/products?error=Enter%20valid%20package%20details');
  const {error}=await supabase.from('product_variants').update({name,description:description||null,price_mmk:price,updated_at:new Date().toISOString()}).eq('id',id).eq('product_id',productId);
  if(error)redirect('/admin/products/'+encodeURIComponent(productId)+'/packages?error='+encodeURIComponent(error.message));
- revalidatePath('/admin');revalidatePath('/products/[slug]','page');
+ revalidatePath('/admin');revalidatePath('/admin/products');revalidatePath('/admin/products/'+productId+'/packages');revalidatePath('/products/[slug]','page');
  redirect('/admin/products/'+encodeURIComponent(productId)+'/packages?message=Package%20updated');
 }
 
@@ -161,7 +162,7 @@ export async function deleteVariant(formData:FormData){
  if(!id||!productId)redirect('/admin/products?error=Invalid%20package');
  const {error}=await supabase.from('product_variants').delete().eq('id',id).eq('product_id',productId);
  if(error)redirect('/admin/products/'+encodeURIComponent(productId)+'/packages?error='+encodeURIComponent(error.message));
- revalidatePath('/admin');revalidatePath('/products/[slug]','page');
+ revalidatePath('/admin');revalidatePath('/admin/products');revalidatePath('/admin/products/'+productId+'/packages');revalidatePath('/products/[slug]','page');
  redirect('/admin/products/'+encodeURIComponent(productId)+'/packages?message=Package%20deleted');
 }
 
