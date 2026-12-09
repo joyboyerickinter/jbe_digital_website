@@ -6,7 +6,7 @@ import {deleteCustomer} from '@/app/admin/actions';
 import ConfirmSubmitButton from '@/components/confirm-submit-button';
 
 type Period='daily'|'monthly'|'yearly';
-type Props={searchParams:Promise<{period?:string;q?:string}>};
+type Props={searchParams:Promise<{period?:string;q?:string;message?:string;error?:string}>};
 type CustomerStat={userId:string;name:string;phone:string;orders:number;spent:number;lastOrder:string};
 
 const money=(amount:number)=>new Intl.NumberFormat('en-US').format(amount)+' Ks';
@@ -34,14 +34,16 @@ export default async function Users({searchParams}:Props){
 
  const serviceKey=process.env.SUPABASE_SERVICE_ROLE_KEY;
  const supabaseUrl=process.env.NEXT_PUBLIC_SUPABASE_URL;
- if(!serviceKey||!supabaseUrl)throw new Error('Admin user directory requires SUPABASE_SERVICE_ROLE_KEY to be configured in Vercel environment variables.');
- const admin=createSupabaseClient(supabaseUrl,serviceKey,{auth:{autoRefreshToken:false,persistSession:false}});
- const allUsers:Awaited<ReturnType<typeof admin.auth.admin.listUsers>>['data']['users']=[];
- for(let page=1;page<=100;page++){
-  const {data,error}=await admin.auth.admin.listUsers({page,perPage:1000});
-  if(error)throw new Error('Could not load registered users: '+error.message);
-  allUsers.push(...data.users);
-  if(data.users.length<1000)break;
+ const directoryReady=Boolean(serviceKey&&supabaseUrl);
+ const allUsers:{id:string;email?:string;phone?:string;created_at:string;user_metadata:Record<string,unknown>;app_metadata:Record<string,unknown>}[]=[];
+ if(directoryReady){
+  const admin=createSupabaseClient(supabaseUrl!,serviceKey!,{auth:{autoRefreshToken:false,persistSession:false}});
+  for(let page=1;page<=100;page++){
+   const {data,error}=await admin.auth.admin.listUsers({page,perPage:1000});
+   if(error)throw new Error('Could not load registered users: '+error.message);
+   allUsers.push(...data.users);
+   if(data.users.length<1000)break;
+  }
  }
 
  const [{data:profiles,error:profilesError},{data:orders,error:ordersError}]=await Promise.all([
@@ -74,11 +76,14 @@ export default async function Users({searchParams}:Props){
   <Link href="/admin" className="text-sm text-cyan-200">← Dashboard</Link>
   <h1 className="mt-6 text-3xl font-black">User Management</h1>
   <p className="mt-2 text-sm text-slate-400">Registered account overview, customer purchases and top customers.</p>
+  {params.error?<p className="mt-4 rounded-xl border border-rose-400/30 bg-rose-400/10 p-3 text-sm text-rose-200">{params.error}</p>:null}
+  {params.message?<p className="mt-4 rounded-xl border border-emerald-400/30 bg-emerald-400/10 p-3 text-sm text-emerald-200">{params.message}</p>:null}
+  {!directoryReady?<p className="mt-4 rounded-xl border border-amber-300/30 bg-amber-300/10 p-4 text-sm text-amber-100">User List and account deletion need the server-only SUPABASE_SERVICE_ROLE_KEY. Add it in Vercel → Project Settings → Environment Variables (Production, Preview and Development), then redeploy. Do not use a NEXT_PUBLIC_ prefix or share this key in chat.</p>:null}
 
   <div className="mt-6 grid gap-3 sm:grid-cols-3">
-   <div className="glass rounded-2xl border border-white/10 p-5"><p className="text-xs uppercase tracking-wider text-slate-400">Total Registered</p><p className="mt-2 text-3xl font-black text-white">{allUsers.length.toLocaleString('en-US')}</p><p className="mt-1 text-xs text-slate-500">All registered accounts</p></div>
-   <div className="glass rounded-2xl border border-white/10 p-5"><p className="text-xs uppercase tracking-wider text-slate-400">Customers</p><p className="mt-2 text-3xl font-black text-cyan-200">{customerCount.toLocaleString('en-US')}</p><p className="mt-1 text-xs text-slate-500">Non-admin accounts</p></div>
-   <div className="glass rounded-2xl border border-white/10 p-5"><p className="text-xs uppercase tracking-wider text-slate-400">Admins</p><p className="mt-2 text-3xl font-black text-white">{adminCount.toLocaleString('en-US')}</p><p className="mt-1 text-xs text-slate-500">Protected admin accounts</p></div>
+   <div className="glass rounded-2xl border border-white/10 p-5"><p className="text-xs uppercase tracking-wider text-slate-400">Total Registered</p><p className="mt-2 text-3xl font-black text-white">{directoryReady?allUsers.length.toLocaleString('en-US'):'Setup required'}</p><p className="mt-1 text-xs text-slate-500">All registered accounts</p></div>
+   <div className="glass rounded-2xl border border-white/10 p-5"><p className="text-xs uppercase tracking-wider text-slate-400">Customers</p><p className="mt-2 text-3xl font-black text-cyan-200">{directoryReady?customerCount.toLocaleString('en-US'):'—'}</p><p className="mt-1 text-xs text-slate-500">Non-admin accounts</p></div>
+   <div className="glass rounded-2xl border border-white/10 p-5"><p className="text-xs uppercase tracking-wider text-slate-400">Admins</p><p className="mt-2 text-3xl font-black text-white">{directoryReady?adminCount.toLocaleString('en-US'):'—'}</p><p className="mt-1 text-xs text-slate-500">Protected admin accounts</p></div>
   </div>
 
   <div className="mt-7 flex flex-wrap gap-2">
@@ -96,12 +101,12 @@ export default async function Users({searchParams}:Props){
   </section>
 
   <section className="mt-9">
-   <div className="mb-4 flex flex-wrap items-end justify-between gap-3"><div><h2 className="text-xl font-bold">User List</h2><p className="mt-1 text-xs text-slate-400">Showing {filteredUsers.length.toLocaleString('en-US')} of {allUsers.length.toLocaleString('en-US')} registered accounts. Delete is available for customer accounts without deleting their order history.</p></div><span className="rounded-full border border-cyan-300/20 px-3 py-1 text-xs text-cyan-200">{allUsers.length} users total</span></div>
+   <div className="mb-4 flex flex-wrap items-end justify-between gap-3"><div><h2 className="text-xl font-bold">User List</h2><p className="mt-1 text-xs text-slate-400">Showing {directoryReady?filteredUsers.length.toLocaleString('en-US'):'—'} of {directoryReady?allUsers.length.toLocaleString('en-US'):'—'} registered accounts. Delete is available for customer accounts without deleting their order history.</p></div><span className="rounded-full border border-cyan-300/20 px-3 py-1 text-xs text-cyan-200">{directoryReady?allUsers.length:'—'} users total</span></div>
    <form action="/admin/users" method="get" className="mb-4 flex flex-wrap gap-2"><input type="hidden" name="period" value={period}/><input name="q" defaultValue={params.q??''} placeholder="Search name, email, phone or user ID" className="min-w-[240px] flex-1 rounded-xl border border-white/10 bg-slate-950/70 px-4 py-3 text-sm text-white outline-none focus:border-cyan-300"/><button className="rounded-xl bg-cyan-300 px-5 py-3 text-sm font-bold text-slate-950">Search</button>{query?<Link href={'/admin/users?period='+period} className="rounded-xl border border-white/10 px-4 py-3 text-sm text-slate-300">Clear</Link>:null}</form>
    <div className="glass overflow-hidden rounded-2xl"><div className="overflow-x-auto"><table className="w-full min-w-[1100px] text-left text-sm">
     <thead className="bg-white/5 text-xs uppercase tracking-wider text-slate-400"><tr><th className="px-5 py-4">User</th><th className="px-5 py-4">Email</th><th className="px-5 py-4">Phone</th><th className="px-5 py-4">Role</th><th className="px-5 py-4">Joined</th><th className="px-5 py-4 text-right">Orders</th><th className="px-5 py-4 text-right">Purchased</th><th className="px-5 py-4 text-right">Action</th></tr></thead>
     <tbody className="divide-y divide-white/10">
-     {profilesError?<tr><td colSpan={8} className="px-5 py-8 text-center text-rose-200">{profilesError.message}</td></tr>:!filteredUsers.length?<tr><td colSpan={8} className="px-5 py-8 text-center text-slate-400">No matching users found.</td></tr>:filteredUsers.map(c=><tr key={c.id} className="hover:bg-white/[0.03]"><td className="px-5 py-4"><div className="font-semibold">{c.name}</div><div className="mt-1 break-all text-[11px] text-slate-600">{c.id}</div></td><td className="px-5 py-4 text-slate-300">{c.email}</td><td className="px-5 py-4 text-slate-400">{c.phone}</td><td className="px-5 py-4"><span className="rounded-full border border-white/10 px-3 py-1 text-xs text-slate-300">{c.role}</span></td><td className="px-5 py-4 text-slate-400">{c.created_at?dateLabel(c.created_at):'—'}</td><td className="px-5 py-4 text-right tabular-nums">{c.orders}</td><td className="px-5 py-4 text-right font-semibold tabular-nums text-cyan-200">{money(c.spent)}</td><td className="px-5 py-4 text-right">{c.role==='admin'?<span className="text-xs text-slate-500">Protected</span>:<form action={deleteCustomer}><input type="hidden" name="user_id" value={c.id}/><ConfirmSubmitButton message={'Permanently delete '+c.email+'? Their account will be removed. Existing order records will be preserved but unlinked from this account.'} className="rounded-lg border border-rose-400/30 px-3 py-2 text-xs font-semibold text-rose-200 hover:bg-rose-400/10">Delete</ConfirmSubmitButton></form>}</td></tr>)}
+     {!directoryReady?<tr><td colSpan={8} className="px-5 py-8 text-center text-amber-100">Add SUPABASE_SERVICE_ROLE_KEY in Vercel to load and manage Auth accounts.</td></tr>:profilesError?<tr><td colSpan={8} className="px-5 py-8 text-center text-rose-200">{profilesError.message}</td></tr>:!filteredUsers.length?<tr><td colSpan={8} className="px-5 py-8 text-center text-slate-400">No matching users found.</td></tr>:filteredUsers.map(c=><tr key={c.id} className="hover:bg-white/[0.03]"><td className="px-5 py-4"><div className="font-semibold">{c.name}</div><div className="mt-1 break-all text-[11px] text-slate-600">{c.id}</div></td><td className="px-5 py-4 text-slate-300">{c.email}</td><td className="px-5 py-4 text-slate-400">{c.phone}</td><td className="px-5 py-4"><span className="rounded-full border border-white/10 px-3 py-1 text-xs text-slate-300">{c.role}</span></td><td className="px-5 py-4 text-slate-400">{c.created_at?dateLabel(c.created_at):'—'}</td><td className="px-5 py-4 text-right tabular-nums">{c.orders}</td><td className="px-5 py-4 text-right font-semibold tabular-nums text-cyan-200">{money(c.spent)}</td><td className="px-5 py-4 text-right">{c.role==='admin'?<span className="text-xs text-slate-500">Protected</span>:<form action={deleteCustomer}><input type="hidden" name="user_id" value={c.id}/><ConfirmSubmitButton message={'Permanently delete '+c.email+'? Their account will be removed. Existing order records will be preserved but unlinked from this account.'} className="rounded-lg border border-rose-400/30 px-3 py-2 text-xs font-semibold text-rose-200 hover:bg-rose-400/10">Delete</ConfirmSubmitButton></form>}</td></tr>)}
     </tbody>
    </table></div></div>
   </section>
