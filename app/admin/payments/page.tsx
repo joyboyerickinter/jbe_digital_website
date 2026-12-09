@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import {redirect} from 'next/navigation';
 import {createClient} from '@/lib/supabase/server';
-import {addPaymentMethod,updatePaymentMethod} from '../actions';
+import {addPaymentMethod,updatePaymentMethod,deletePaymentMethod} from '../actions';
+import ConfirmSubmitButton from '@/components/confirm-submit-button';
 
 type Props={searchParams:Promise<{q?:string;error?:string;message?:string}>};
 const f='w-full rounded-lg border border-white/10 bg-slate-950/70 px-3 py-2.5 text-sm text-white outline-none focus:border-cyan-300';
@@ -37,16 +38,17 @@ export default async function Payments({searchParams}:Props){
   <div className="glass mt-5 overflow-hidden rounded-2xl">
    <div className="overflow-x-auto">
     <table className="w-full min-w-[1050px] border-collapse text-left text-sm">
-     <thead className="bg-white/5 text-xs uppercase tracking-wider text-slate-400"><tr><th className="px-4 py-4">Payment Method</th><th className="px-4 py-4">Account Name</th><th className="px-4 py-4">Account Number</th><th className="px-4 py-4">Instructions</th><th className="px-4 py-4">Status</th><th className="px-4 py-4">Action</th></tr></thead>
+     <thead className="bg-white/5 text-xs uppercase tracking-wider text-slate-400"><tr><th className="px-4 py-4">Payment Method</th><th className="px-4 py-4">Account Name</th><th className="px-4 py-4">Account Number</th><th className="px-4 py-4">Instructions</th><th className="px-4 py-4">Status</th><th className="px-4 py-4">Action</th><th className="px-4 py-4">Delete</th></tr></thead>
      <tbody className="divide-y divide-white/10">
-      {error?<tr><td colSpan={6} className="px-4 py-8 text-center text-rose-200">{error.message}</td></tr>:!methods?.length?<tr><td colSpan={6} className="px-4 py-8 text-center text-slate-400">{q?'No matching payment methods.':'No payment methods yet. Add one above.'}</td></tr>:
-       methods.map(m=>{const formId='payment-'+m.id;return <tr key={m.id} className="align-top hover:bg-white/[0.02]">
+      {error?<tr><td colSpan={7} className="px-4 py-8 text-center text-rose-200">{error.message}</td></tr>:!methods?.length?<tr><td colSpan={6} className="px-4 py-8 text-center text-slate-400">{q?'No matching payment methods.':'No payment methods yet. Add one above.'}</td></tr>:
+       methods.map(m=>{const formId='payment-'+m.id;const deleteId='delete-payment-'+m.id;return <tr key={m.id} className="align-top hover:bg-white/[0.02]">
         <td className="px-4 py-4"><form id={formId} action={updatePaymentMethod}><input type="hidden" name="code" value={m.code}/></form><div className="font-semibold text-cyan-200">{m.display_name}</div><div className="mt-1 text-xs text-slate-500">{m.code}</div></td>
         <td className="px-4 py-4"><input form={formId} name="account_name" maxLength={120} defaultValue={m.account_name??''} placeholder="Account name" className={f}/></td>
         <td className="px-4 py-4"><input form={formId} name="account_number" maxLength={60} defaultValue={m.account_number??''} placeholder="Phone / account" className={f}/></td>
         <td className="px-4 py-4"><textarea form={formId} name="instructions" rows={2} maxLength={500} defaultValue={m.instructions??''} placeholder="Instructions" className={f}/></td>
         <td className="px-4 py-4"><label className="flex items-center gap-2 whitespace-nowrap text-xs text-slate-300"><input form={formId} type="checkbox" name="is_active" value="true" defaultChecked={m.is_active} className="h-4 w-4 accent-cyan-300"/>{m.is_active?'Active':'Disabled'}</label></td>
         <td className="px-4 py-4"><button form={formId} className="rounded-lg border border-cyan-300/30 px-4 py-2.5 text-xs font-bold text-cyan-200">Save</button></td>
+        <td className="px-4 py-4"><form action={deletePaymentMethod}><input type="hidden" name="code" value={m.code}/><ConfirmSubmitButton message={'Delete '+m.display_name+'? If it has existing orders, it will be disabled instead to preserve order history.'} className="rounded-lg border border-rose-400/30 px-4 py-2.5 text-xs font-bold text-rose-300">Delete</ConfirmSubmitButton></form></td>
        </tr>})
       }
      </tbody>
