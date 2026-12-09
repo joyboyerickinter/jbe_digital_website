@@ -40,8 +40,8 @@ export default async function Payments({searchParams}:Props){
     <table className="w-full min-w-[1050px] border-collapse text-left text-sm">
      <thead className="bg-white/5 text-xs uppercase tracking-wider text-slate-400"><tr><th className="px-4 py-4">Payment Method</th><th className="px-4 py-4">Account Name</th><th className="px-4 py-4">Account Number</th><th className="px-4 py-4">Instructions</th><th className="px-4 py-4">Status</th><th className="px-4 py-4">Action</th><th className="px-4 py-4">Delete</th></tr></thead>
      <tbody className="divide-y divide-white/10">
-      {error?<tr><td colSpan={7} className="px-4 py-8 text-center text-rose-200">{error.message}</td></tr>:!methods?.length?<tr><td colSpan={6} className="px-4 py-8 text-center text-slate-400">{q?'No matching payment methods.':'No payment methods yet. Add one above.'}</td></tr>:
-       methods.map(m=>{const formId='payment-'+m.id;const deleteId='delete-payment-'+m.id;return <tr key={m.id} className="align-top hover:bg-white/[0.02]">
+      {error?<tr><td colSpan={7} className="px-4 py-8 text-center text-rose-200">{error.message}</td></tr>:!methods?.length?<tr><td colSpan={7} className="px-4 py-8 text-center text-slate-400">{q?'No matching payment methods.':'No payment methods yet. Add one above.'}</td></tr>:
+       methods.map(m=>{const formId='payment-'+m.id;return <tr key={m.id} className="align-top hover:bg-white/[0.02]">
         <td className="px-4 py-4"><form id={formId} action={updatePaymentMethod}><input type="hidden" name="code" value={m.code}/></form><div className="font-semibold text-cyan-200">{m.display_name}</div><div className="mt-1 text-xs text-slate-500">{m.code}</div></td>
         <td className="px-4 py-4"><input form={formId} name="account_name" maxLength={120} defaultValue={m.account_name??''} placeholder="Account name" className={f}/></td>
         <td className="px-4 py-4"><input form={formId} name="account_number" maxLength={60} defaultValue={m.account_number??''} placeholder="Phone / account" className={f}/></td>
