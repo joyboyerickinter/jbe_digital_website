@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
-import { createProduct,updateProduct,setProductActive,createVariant,setVariantActive,updateOrderStatus } from './actions';
+import { createProduct,updateProduct,setProductActive,createVariant,setVariantActive,updateOrderStatus,updatePaymentMethod } from './actions';
 
 type Props={searchParams:Promise<{error?:string;message?:string}>};
 const money=(n:number)=>new Intl.NumberFormat('en-US').format(n)+' Ks';
@@ -12,15 +12,35 @@ export default async function AdminPage({searchParams}:Props){
  const supabase=await createClient();if(!supabase)redirect('/account');
  const {data:{user}}=await supabase.auth.getUser();if(!user)redirect('/account');
  if(user.app_metadata?.role!=='admin')return <main className="min-h-screen px-5 py-16"><div className="glass mx-auto max-w-xl rounded-3xl p-8 text-center"><h1 className="text-3xl font-black">Admin access required</h1><p className="mt-3 text-slate-400">This account is not assigned the trusted JBE Digital admin role.</p><Link href="/account" className="mt-6 inline-block rounded-xl border border-white/15 px-5 py-3">Back to account</Link></div></main>;
- const [{data:products},{data:variants},{data:orders}] = await Promise.all([
+ const [{data:products},{data:variants},{data:orderRows},{data:paymentMethods}] = await Promise.all([
   supabase.from('products').select('id,name,slug,description,category,price_mmk,badge,image_url,is_active').order('sort_order'),
   supabase.from('product_variants').select('id,product_id,name,price_mmk,is_active,description').order('sort_order'),
-  supabase.from('orders').select('id,customer_name,customer_phone,total_mmk,status,created_at').order('created_at',{ascending:false}).limit(50)
+  supabase.from('orders').select('id,customer_name,customer_phone,total_mmk,status,created_at,payment_method,payment_reference,payment_proof_path').order('created_at',{ascending:false}).limit(50),
+  supabase.from('payment_methods').select('id,code,display_name,account_name,account_number,instructions,is_active').order('sort_order')
  ]);
+ const orders=await Promise.all((orderRows??[]).map(async order=>{
+  let proof_url:string|null=null;
+  if(order.payment_proof_path){
+   const {data}=await supabase.storage.from('payment-proofs').createSignedUrl(order.payment_proof_path,3600);
+   proof_url=data?.signedUrl??null;
+  }
+  return {...order,proof_url};
+ }));
  return <main className="min-h-screen px-5 py-12"><div className="mx-auto max-w-6xl">
   <div className="flex flex-wrap items-end justify-between gap-4"><div><Link href="/" className="text-sm text-cyan-200">← Storefront</Link><p className="mt-5 text-xs font-bold tracking-[0.2em] text-cyan-300">JBE DIGITAL CONTROL PANEL</p><h1 className="mt-2 text-4xl font-black">Admin Dashboard</h1></div><span className="rounded-full border border-emerald-300/20 bg-emerald-300/5 px-3 py-2 text-xs text-emerald-200">Admin verified</span></div>
   {params.error&&<p role="alert" className="mt-6 rounded-xl border border-rose-400/30 bg-rose-400/10 p-4 text-sm text-rose-200">{params.error}</p>}
   {params.message&&<p role="status" className="mt-6 rounded-xl border border-emerald-400/30 bg-emerald-400/10 p-4 text-sm text-emerald-200">{params.message}</p>}
+  <section className="mt-9"><h2 className="text-2xl font-bold">Payment account settings</h2><p className="mt-2 text-sm text-slate-400">Add the official receiving account details customers will see during checkout. Activate a method only after checking the account information.</p>
+   <div className="mt-5 grid gap-4 md:grid-cols-2">{(paymentMethods??[]).map(method=><form key={method.code} action={updatePaymentMethod} className="glass space-y-3 rounded-2xl p-5">
+    <input type="hidden" name="code" value={method.code}/>
+    <h3 className="font-bold text-cyan-200">{method.display_name}</h3>
+    <label className="block text-sm text-slate-300">Account name<input name="account_name" required maxLength={120} defaultValue={method.account_name??''} className={field}/></label>
+    <label className="block text-sm text-slate-300">Phone / Account number<input name="account_number" required maxLength={60} defaultValue={method.account_number??''} className={field}/></label>
+    <label className="block text-sm text-slate-300">Payment instructions (optional)<textarea name="instructions" maxLength={500} rows={2} defaultValue={method.instructions??''} className={field}/></label>
+    <label className="flex items-center gap-3 text-sm text-slate-300"><input type="checkbox" name="is_active" value="true" defaultChecked={method.is_active} className="h-4 w-4 accent-cyan-300"/> Show this payment method to customers</label>
+    <button className="w-full rounded-xl border border-cyan-300/30 px-4 py-3 text-sm font-bold text-cyan-200">Save payment account</button>
+   </form>)}</div>
+  </section>
   <section className="mt-9"><h2 className="text-2xl font-bold">Add a new product</h2><p className="mt-2 text-sm text-slate-400">Create a storefront product and optionally upload its cover image. Images: JPG, PNG or WebP, up to 5 MB.</p>
    <form action={createProduct} encType="multipart/form-data" className="glass mt-5 grid gap-4 rounded-2xl p-5 md:grid-cols-2">
     <label className="space-y-2 text-sm text-slate-300">Product name<input name="name" required minLength={2} maxLength={120} placeholder="e.g. Canva Pro" className={field}/></label>
@@ -56,7 +76,9 @@ export default async function AdminPage({searchParams}:Props){
    </article>)}</div>
   </section>
   <section className="mt-12"><h2 className="text-2xl font-bold">Recent orders</h2><p className="mt-2 text-sm text-slate-400">Review orders and update fulfillment status.</p>
-   <div className="mt-5 space-y-3">{!(orders??[]).length?<div className="glass rounded-2xl p-6 text-sm text-slate-400">No orders have been submitted yet.</div>:(orders??[]).map(order=><article key={order.id} className="glass flex flex-wrap items-center justify-between gap-4 rounded-2xl p-5"><div><p className="font-bold">{order.customer_name} · {money(order.total_mmk)}</p><p className="mt-1 text-xs text-slate-400">{order.id} · {order.customer_phone}</p><p className="mt-1 text-xs text-slate-500">{new Date(order.created_at).toLocaleString('en-GB')}</p></div><form action={updateOrderStatus} className="flex flex-wrap items-center gap-2"><input type="hidden" name="order_id" value={order.id}/><select name="status" defaultValue={order.status} className="rounded-lg border border-white/15 bg-slate-950 px-3 py-2 text-sm">{statuses.map(status=><option key={status} value={status}>{status.replaceAll('_',' ')}</option>)}</select><button className="rounded-lg border border-cyan-300/30 px-3 py-2 text-sm font-semibold text-cyan-200">Update</button></form></article>)}</div>
+   <div className="mt-5 space-y-3">{!(orders??[]).length?<div className="glass rounded-2xl p-6 text-sm text-slate-400">No orders have been submitted yet.</div>:(orders??[]).map(order=><article key={order.id} className="glass flex flex-wrap items-center justify-between gap-4 rounded-2xl p-5"><div><p className="font-bold">{order.customer_name} · {money(order.total_mmk)}</p><p className="mt-1 text-xs text-slate-400">{order.id} · {order.customer_phone}</p><p className="mt-1 text-xs text-slate-500">{new Date(order.created_at).toLocaleString('en-GB')}</p>
+      <p className="mt-2 text-xs text-slate-400">Payment: {order.payment_method??'Not submitted'} · Transaction: {order.payment_reference??'—'}</p>
+      {order.proof_url&&<a href={order.proof_url} target="_blank" rel="noreferrer" className="mt-2 inline-block text-xs font-semibold text-cyan-200 underline">View payment screenshot</a>}</div><form action={updateOrderStatus} className="flex flex-wrap items-center gap-2"><input type="hidden" name="order_id" value={order.id}/><select name="status" defaultValue={order.status} className="rounded-lg border border-white/15 bg-slate-950 px-3 py-2 text-sm">{statuses.map(status=><option key={status} value={status}>{status.replaceAll('_',' ')}</option>)}</select><button className="rounded-lg border border-cyan-300/30 px-3 py-2 text-sm font-semibold text-cyan-200">Update</button></form></article>)}</div>
   </section>
  </div></main>;
 }
