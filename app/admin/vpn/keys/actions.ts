@@ -22,8 +22,8 @@ function envFor(code:string){
 class PinnedCertificateAgent extends https.Agent {
  private readonly expectedFingerprint:string;
  constructor(expectedFingerprint:string){super({keepAlive:false});this.expectedFingerprint=expectedFingerprint;}
- createConnection(options:tls.ConnectionOptions,callback?:(err:Error|null,socket?:tls.TLSSocket)=>void):tls.TLSSocket|undefined {
-  const socket=tls.connect({...options,rejectUnauthorized:false});
+ createConnection(options:Parameters<https.Agent['createConnection']>[0],callback?:Parameters<https.Agent['createConnection']>[1]):ReturnType<https.Agent['createConnection']> {
+  const socket=tls.connect({...options as tls.ConnectionOptions,rejectUnauthorized:false});
   let settled=false;
   const fail=(error:Error)=>{if(settled)return;settled=true;socket.destroy(error);callback?.(error);};
   socket.once('secureConnect',()=>{
@@ -32,7 +32,7 @@ class PinnedCertificateAgent extends https.Agent {
    if(settled)return;settled=true;callback?.(null,socket);
   });
   socket.once('error',error=>{if(!settled){settled=true;callback?.(error);}});
-  return undefined;
+  return null;
  }
 }
 function requestJson<T>(url:string,fingerprint:string,method='GET'):Promise<T>{
