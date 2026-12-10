@@ -1,0 +1,3 @@
+'use client';
+import type {ReactNode} from 'react';
+export default function VpnKeyDeleteForm({action,serverId,keyId,children}:{action:(data:FormData)=>void|Promise<void>;serverId:string;keyId:string;children:ReactNode}){return <form action={action} onSubmit={e=>{if(!window.confirm('Delete this key from the Outline server? This immediately disconnects anyone using it.'))e.preventDefault();}} className="flex items-center"><input type="hidden" name="server_id" value={serverId}/><input type="hidden" name="key_id" value={keyId}/><button className="rounded-lg border border-rose-300/30 px-4 py-2 text-sm text-rose-200 hover:bg-rose-300/10">{children}</button></form>}
