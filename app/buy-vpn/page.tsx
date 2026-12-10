@@ -1,0 +1,13 @@
+import Link from 'next/link';
+import {redirect} from 'next/navigation';
+import {createClient} from '@/lib/supabase/server';
+import {ShieldCheck,Wifi,Clock,ArrowLeft,ArrowUpRight} from 'lucide-react';
+const money=(n:number)=>new Intl.NumberFormat('en-US').format(n)+' Ks';
+export default async function BuyVpn(){
+ const s=await createClient();const {data:{user}}=s?await s.auth.getUser():{data:{user:null}};
+ const {data:packages}=s?await s.from('vpn_packages').select('id,name,data_limit_gb,is_unlimited,duration_days,price_mmk').eq('is_active',true).order('sort_order'):{data:[]};
+ return <main className="min-h-screen px-5 py-10"><div className="mx-auto max-w-6xl"><Link href="/" className="inline-flex items-center gap-2 text-sm text-cyan-200"><ArrowLeft size={16}/> Back to Store</Link><div className="mx-auto mt-12 max-w-3xl text-center"><div className="mx-auto grid h-16 w-16 place-items-center rounded-2xl border border-cyan-300/30 bg-cyan-300/10 text-cyan-200"><ShieldCheck size={34}/></div><p className="mt-6 text-xs font-bold tracking-[0.25em] text-cyan-300">JBE DIGITAL VPN</p><h1 className="mt-3 text-4xl font-black md:text-5xl">Choose your VPN plan.</h1><p className="mt-4 leading-7 text-slate-400">Outline VPN access with your own JBE Digital account. Your key and subscription details will be available in your account after payment verification.</p></div>
+ <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{(packages??[]).map((p,i)=><article key={p.id} className="glass rounded-2xl p-6"><div className="flex items-center justify-between"><span className="text-xs font-bold tracking-widest text-cyan-200">PLAN {String(i+1).padStart(2,'0')}</span><Wifi className="text-cyan-300" size={20}/></div><h2 className="mt-5 text-2xl font-black">{p.name}</h2><p className="mt-2 text-sm text-slate-400">{p.is_unlimited?'Unlimited data':p.data_limit_gb+' GB data'}</p><p className="mt-1 flex items-center gap-2 text-sm text-slate-400"><Clock size={14}/>{p.duration_days} days validity</p><div className="mt-7 border-t border-white/10 pt-5"><p className="text-3xl font-black text-cyan-200">{money(p.price_mmk)}</p><Link href={user?'/account?tab=vpn':'/account'} className="mt-5 flex items-center justify-center gap-2 rounded-xl bg-cyan-300 px-4 py-3 font-bold text-slate-950">{user?'Continue to Account':'Sign in to continue'} <ArrowUpRight size={16}/></Link></div></article>)}</div>
+ {!packages?.length&&<p className="mt-8 text-center text-slate-400">VPN plans are temporarily unavailable.</p>}
+ <p className="mt-10 text-center text-xs leading-6 text-slate-500">Payment is made through the existing JBE Digital KBZPay / AYA Pay methods. Telegram Bot integration is not used.</p></div></main>
+}
