@@ -260,7 +260,7 @@ export async function clearOrders(formData:FormData){
  const statuses=formData.getAll('statuses').map(v=>String(v));
  const confirmation=String(formData.get('confirmation')??'');
  const allowed=['pending_payment','payment_review','processing','completed','rejected','cancelled'];
- if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(startDate)||!/^\\d{4}-\\d{2}-\\d{2}$/.test(endDate)||startDate>endDate||!statuses.length||statuses.some(st=>!allowed.includes(st))){
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(startDate)||!/^\d{4}-\d{2}-\d{2}$/.test(endDate)||startDate>endDate||!statuses.length||statuses.some(st=>!allowed.includes(st))){
   redirect('/admin/orders/clear?error=Please%20select%20a%20valid%20date%20range%20and%20order%20status');
  }
  if(confirmation!=='DELETE')redirect('/admin/orders/clear?error=Type%20DELETE%20to%20confirm%20permanent%20removal');
