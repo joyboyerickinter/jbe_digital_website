@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import {redirect} from 'next/navigation';
 import {createClient} from '@/lib/supabase/server';
-import {clearOrders} from '../actions';
+import {clearOrders} from '../../actions';
 import ConfirmSubmitButton from '@/components/confirm-submit-button';
 
 const statuses=['pending_payment','payment_review','processing','completed','rejected','cancelled'] as const;
