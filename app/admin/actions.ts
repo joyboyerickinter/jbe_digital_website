@@ -251,3 +251,49 @@ export async function deleteCustomer(formData:FormData){
  revalidatePath('/admin/users');revalidatePath('/admin/orders');revalidatePath('/admin');
  redirect('/admin/users?message=Customer%20account%20deleted%3B%20order%20history%20preserved');
 }
+
+
+export async function clearOrders(formData:FormData){
+ const supabase=await adminClient();
+ const startDate=String(formData.get('start_date')??'');
+ const endDate=String(formData.get('end_date')??'');
+ const statuses=formData.getAll('statuses').map(v=>String(v));
+ const confirmation=String(formData.get('confirmation')??'');
+ const allowed=['pending_payment','payment_review','processing','completed','rejected','cancelled'];
+ if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(startDate)||!/^\\d{4}-\\d{2}-\\d{2}$/.test(endDate)||startDate>endDate||!statuses.length||statuses.some(st=>!allowed.includes(st))){
+  redirect('/admin/orders/clear?error=Please%20select%20a%20valid%20date%20range%20and%20order%20status');
+ }
+ if(confirmation!=='DELETE')redirect('/admin/orders/clear?error=Type%20DELETE%20to%20confirm%20permanent%20removal');
+ const from=new Date(startDate+'T00:00:00+06:30');
+ const to=new Date(endDate+'T00:00:00+06:30');
+ to.setUTCDate(to.getUTCDate()+1);
+ if(!Number.isFinite(from.getTime())||!Number.isFinite(to.getTime()))redirect('/admin/orders/clear?error=Invalid%20date%20range');
+ const fromIso=from.toISOString();
+ const toIso=to.toISOString();
+ const maxPerRun=500;
+ let deleted=0;
+ let deletedProofs=0;
+ while(deleted<maxPerRun){
+  const take=Math.min(100,maxPerRun-deleted);
+  const {data:batch,error:readError}=await supabase.from('orders').select('id,payment_proof_path').gte('created_at',fromIso).lt('created_at',toIso).in('status',statuses).order('created_at',{ascending:true}).limit(take);
+  if(readError)redirect('/admin/orders/clear?error='+encodeURIComponent('Could not load matching orders: '+readError.message));
+  if(!batch?.length)break;
+  const proofPaths=batch.map(o=>o.payment_proof_path).filter((p):p is string=>Boolean(p));
+  if(proofPaths.length){
+   const {error:storageError}=await supabase.storage.from('payment-proofs').remove(proofPaths);
+   if(storageError)redirect('/admin/orders/clear?error='+encodeURIComponent('Payment screenshot deletion failed; this batch of orders was not deleted: '+storageError.message));
+  }
+  const ids=batch.map(o=>o.id);
+  const {data:removed,error:deleteError}=await supabase.from('orders').delete().in('id',ids).select('id');
+  if(deleteError)redirect('/admin/orders/clear?error='+encodeURIComponent('Order deletion failed after screenshot cleanup: '+deleteError.message));
+  if((removed??[]).length!==ids.length)redirect('/admin/orders/clear?error=Some%20orders%20were%20not%20deleted.%20Please%20refresh%20and%20review%20the%20remaining%20orders');
+  deleted+=(removed??[]).length;
+  deletedProofs+=proofPaths.length;
+ }
+ const {count:remaining,error:countError}=await supabase.from('orders').select('id',{count:'exact',head:true}).gte('created_at',fromIso).lt('created_at',toIso).in('status',statuses);
+ if(countError)redirect('/admin/orders/clear?error='+encodeURIComponent('Orders were deleted but the remaining count could not be checked: '+countError.message));
+ revalidatePath('/admin/orders');revalidatePath('/admin/orders/clear');revalidatePath('/admin');revalidatePath('/admin/users');revalidatePath('/account/orders');
+ const params=new URLSearchParams({start_date:startDate,end_date:endDate,message:deleted+' orders and '+deletedProofs+' payment screenshots deleted'+((remaining??0)>0?'. '+remaining+' matching orders remain; confirm again to continue.':' successfully.')});
+ statuses.forEach(st=>params.append('statuses',st));
+ redirect('/admin/orders/clear?'+params.toString());
+}
