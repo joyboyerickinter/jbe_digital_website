@@ -1,2 +1,54 @@
 @import 'tailwindcss';
-:root{color-scheme:dark;--bg:#080b14}*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:radial-gradient(ellipse at 80% -10%,rgba(34,211,238,.13),transparent 35%),radial-gradient(ellipse at 10% 20%,rgba(139,92,246,.12),transparent 30%),var(--bg);color:#f8fafc;font-family:Arial,Helvetica,sans-serif}a{color:inherit;text-decoration:none}.glass{background:rgba(17,24,39,.78);border:1px solid rgba(148,163,184,.16);backdrop-filter:blur(14px)}.gradient-text{background:linear-gradient(90deg,#67e8f9,#a78bfa);background-clip:text;color:transparent}.grid-bg{background-image:linear-gradient(rgba(148,163,184,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(148,163,184,.05) 1px,transparent 1px);background-size:36px 36px}
+
+:root{
+ color-scheme:dark;
+ --bg:#030712;
+ --jbe-black:#020617;
+ --jbe-navy:#071426;
+ --jbe-blue:#087cff;
+ --jbe-blue-bright:#168bff;
+ --jbe-cyan:#08dcff;
+ --jbe-silver:#e8f1fb;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+ margin:0;
+ background:
+  radial-gradient(ellipse at 78% -12%,rgba(0,132,255,.22),transparent 36%),
+  radial-gradient(ellipse at 8% 24%,rgba(0,217,255,.10),transparent 30%),
+  radial-gradient(ellipse at 50% 100%,rgba(0,76,190,.10),transparent 42%),
+  var(--bg);
+ color:#f8fafc;
+ font-family:Arial,Helvetica,sans-serif;
+}
+a{color:inherit;text-decoration:none}
+.glass{
+ background:rgba(7,20,38,.78);
+ border:1px solid rgba(65,165,255,.18);
+ backdrop-filter:blur(14px);
+}
+.gradient-text{
+ background:linear-gradient(90deg,#08dcff 0%,#168bff 55%,#dceeff 100%);
+ background-clip:text;
+ color:transparent;
+}
+.grid-bg{
+ background-image:
+  linear-gradient(rgba(40,145,255,.065) 1px,transparent 1px),
+  linear-gradient(90deg,rgba(40,145,255,.065) 1px,transparent 1px);
+ background-size:36px 36px;
+}
+
+/* JBE logo palette: replace legacy violet accents without changing layout. */
+[class~="text-violet-300"],[class~="text-violet-400"],[class~="text-purple-300"],[class~="text-purple-400"]{color:#08dcff!important}
+[class~="bg-violet-300/5"],[class~="bg-violet-300/10"],[class~="bg-violet-400/10"],[class~="bg-purple-300/5"],[class~="bg-purple-300/10"]{background-color:rgba(8,124,255,.12)!important}
+[class~="border-violet-300/20"],[class~="border-violet-300/30"],[class~="border-violet-300/40"],[class~="border-purple-300/20"]{border-color:rgba(8,220,255,.28)!important}
+[class~="hover:border-violet-300/40"]:hover{border-color:rgba(8,220,255,.55)!important}
+[class~="from-violet-500"]{--tw-gradient-from:#087cff var(--tw-gradient-from-position)!important;--tw-gradient-to:rgba(8,124,255,0) var(--tw-gradient-to-position)!important}
+[class~="via-violet-400"]{--tw-gradient-via:#087cff var(--tw-gradient-via-position)!important}
+[class~="to-violet-500"]{--tw-gradient-to:#087cff var(--tw-gradient-to-position)!important}
+[class~="to-violet-400/10"]{--tw-gradient-to:rgba(8,124,255,.10) var(--tw-gradient-to-position)!important}
+[class~="from-violet-400/10"]{--tw-gradient-from:rgba(8,124,255,.10) var(--tw-gradient-from-position)!important}
+[class~="accent-violet-400"]{accent-color:#08dcff!important}
+::selection{background:rgba(8,220,255,.28);color:#fff}
