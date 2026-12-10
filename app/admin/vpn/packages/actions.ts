@@ -24,7 +24,7 @@ export async function saveVpnPackage(formData:FormData){
  const days=Number(formData.get('duration_days'));
  const price=Number(formData.get('price_mmk'));
  const sort=Number(formData.get('sort_order')??0);
- if(name.length<2||name.length>100||!/^[a-z0-9_]{2,40}$/.test(code)||(!unlimited&&(!Number.isSafeInteger(gb)||gb!<1||gb!>100000))||!Number.isSafeInteger(days)||days<1||days>3650||!Number.isSafeInteger(price)||price<0||price>2000000000||!Number.isSafeInteger(sort)) redirect('/admin/vpn/packages?error=Please%20enter%20valid%20package%20details');
+ if(name.length<2||name.length>100||!/^[a-z0-9_]{2,40}$/.test(code)||(!unlimited&&(typeof gb!=='number'||!Number.isSafeInteger(gb)||gb<1||gb>100000))||!Number.isSafeInteger(days)||days<1||days>3650||!Number.isSafeInteger(price)||price<0||price>2000000000||!Number.isSafeInteger(sort)) redirect('/admin/vpn/packages?error=Please%20enter%20valid%20package%20details');
  const values={name,code,is_unlimited:unlimited,data_limit_gb:gb,duration_days:days,price_mmk:price,sort_order:sort,updated_at:new Date().toISOString()};
  const result=id?await supabase.from('vpn_packages').update(values).eq('id',id):await supabase.from('vpn_packages').insert(values);
  if(result.error)redirect('/admin/vpn/packages?error='+encodeURIComponent(result.error.message));
